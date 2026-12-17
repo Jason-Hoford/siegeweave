@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <g id="engines">
+    <polygon points="27,100 41,100 34,124" fill="#5CF2C2"/>
+    <polygon points="87,100 101,100 94,124" fill="#5CF2C2"/>
+  </g>
+  <g id="body">
+    <rect x="24" y="48" width="20" height="54" rx="7" fill="#9AA5AE" stroke="#10151C" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="84" y="48" width="20" height="54" rx="7" fill="#9AA5AE" stroke="#10151C" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="24" y="48" width="20" height="14" rx="6" fill="#343D47" stroke="#10151C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="84" y="48" width="20" height="14" rx="6" fill="#343D47" stroke="#10151C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    <polygon points="64,8 84,32 88,84 76,104 52,104 40,84 44,32" fill="#D9DDE0" stroke="#10151C" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    <polygon points="44,66 84,66 87,84 76,102 52,102 41,84" fill="#2F9BFF" stroke="#10151C" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    <polygon points="64,22 75,38 73,56 55,56 53,38" fill="#F4F7F9" stroke="#10151C" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="64" cy="86" r="10" fill="#F2C230" stroke="#10151C" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="64" cy="86" r="4" fill="#10151C"/>
+  </g>
+  <g id="glow">
+    <circle cx="34" cy="55" r="4" fill="#5CF2C2"/>
+    <circle cx="94" cy="55" r="4" fill="#5CF2C2"/>
+  </g>
+</svg>

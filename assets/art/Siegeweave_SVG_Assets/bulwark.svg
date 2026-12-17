@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+<g id="treads">
+  <rect x="20" y="47" width="19" height="47" rx="5" fill="#343D47" stroke="#10151C" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><line x1="23" y1="55" x2="36" y2="55" stroke="#5F6B76" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><line x1="23" y1="67" x2="36" y2="67" stroke="#5F6B76" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><line x1="23" y1="79" x2="36" y2="79" stroke="#5F6B76" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="89" y="47" width="19" height="47" rx="5" fill="#343D47" stroke="#10151C" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><line x1="92" y1="55" x2="105" y2="55" stroke="#5F6B76" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><line x1="92" y1="67" x2="105" y2="67" stroke="#5F6B76" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><line x1="92" y1="79" x2="105" y2="79" stroke="#5F6B76" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<g id="body">
+  <polygon points="32,38 96,38 105,49 105,83 94,96 34,96 23,83 23,49" fill="#9AA5AE" stroke="#10151C" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="23,44 34,31 94,31 105,44 96,59 32,59" fill="#D9DDE0" stroke="#10151C" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="28,44 39,36 89,36 100,44 94,50 34,50" fill="#5F6B76" stroke="#10151C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="36" y="60" width="56" height="28" rx="4" fill="#2F9BFF" stroke="#10151C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="36" y="79" width="56" height="9" fill="#1B5FA8"/>
+  <rect x="51" y="62" width="26" height="10" rx="2" fill="#5F6B76" stroke="#10151C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <line x1="43" y1="54" x2="85" y2="54" stroke="#10151C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="51" y="89" width="26" height="5" rx="2" fill="#5CF2C2" stroke="#10151C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+</svg>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+<g id="rock">
+  <polygon points="20,70 32,42 47,30 83,31 106,52 111,84 88,104 51,108 25,94" fill="#343D47" stroke="#10151C" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="20,70 48,58 54,88 51,108 25,94" fill="#5F6B76" stroke="#10151C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="83,31 106,52 111,84 89,76 74,48" fill="#9AA5AE" stroke="#10151C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<g id="glow">
+  <polygon points="32,65 48,31 61,49 58,85 45,93" fill="#5CF2C2" stroke="#10151C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="48,31 49,68 45,93 32,65" fill="#259A80"/>
+  <polygon points="58,54 78,16 94,41 91,82 75,94" fill="#5CF2C2" stroke="#10151C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="78,16 78,65 75,94 58,54" fill="#259A80"/>
+  <polygon points="77,72 99,55 108,72 99,94 84,98" fill="#5CF2C2" stroke="#10151C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="99,55 95,80 84,98 77,72" fill="#259A80"/>
+</g>
+</svg>

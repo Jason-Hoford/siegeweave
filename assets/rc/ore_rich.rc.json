@@ -1,0 +1,425 @@
+{
+ "header": {
+  "apiLevel": 7,
+  "width": 128,
+  "height": 128,
+  "profiles": 513,
+  "orderedResources": true,
+  "contentDescription": "ore rich"
+ },
+ "root": [
+  {
+   "global": [
+    {
+     "resources": {
+      "variables": [
+       {
+        "phase": {
+         "value": 0.0,
+         "export": true
+        }
+       },
+       {
+        "team": {
+         "value": 0.0,
+         "export": true
+        }
+       }
+      ]
+     }
+    },
+    {
+     "canvas": {
+      "modifiers": [
+       "fillMaxSize"
+      ],
+      "commands": [
+       {
+        "scale": {
+         "sx": "width / 128",
+         "sy": "height / 128",
+         "pivotX": 0,
+         "pivotY": 0
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF343D47"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawPath": {
+         "path": "M12,62 L26,27 L57,17 L80,25 L108,36 L119,65 L103,100 L89,116 L48,111 L16,97 Z"
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF10151C"
+          },
+          {
+           "style": "stroke"
+          },
+          {
+           "strokeWidth": 4.0
+          },
+          {
+           "strokeJoin": "round"
+          },
+          {
+           "strokeCap": "round"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawPath": {
+         "path": "M12,62 L26,27 L57,17 L80,25 L108,36 L119,65 L103,100 L89,116 L48,111 L16,97 Z"
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF5F6B76"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawPath": {
+         "path": "M12,62 L39,62 L48,111 L16,97 Z"
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF10151C"
+          },
+          {
+           "style": "stroke"
+          },
+          {
+           "strokeWidth": 3.0
+          },
+          {
+           "strokeJoin": "round"
+          },
+          {
+           "strokeCap": "round"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawPath": {
+         "path": "M12,62 L39,62 L48,111 L16,97 Z"
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF9AA5AE"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawPath": {
+         "path": "M80,25 L108,36 L119,65 L94,70 L75,46 Z"
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF10151C"
+          },
+          {
+           "style": "stroke"
+          },
+          {
+           "strokeWidth": 3.0
+          },
+          {
+           "strokeJoin": "round"
+          },
+          {
+           "strokeCap": "round"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawPath": {
+         "path": "M80,25 L108,36 L119,65 L94,70 L75,46 Z"
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FFC58BFF"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": "0.78 + 0.22 * sin(@phase * 6.2832)"
+          }
+         ]
+        }
+       },
+       {
+        "drawPath": {
+         "path": "M16,52 L34,21 L52,43 L50,90 L34,96 L21,78 Z"
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF10151C"
+          },
+          {
+           "style": "stroke"
+          },
+          {
+           "strokeWidth": 3.0
+          },
+          {
+           "strokeJoin": "round"
+          },
+          {
+           "strokeCap": "round"
+          },
+          {
+           "alpha": "0.78 + 0.22 * sin(@phase * 6.2832)"
+          }
+         ]
+        }
+       },
+       {
+        "drawPath": {
+         "path": "M16,52 L34,21 L52,43 L50,90 L34,96 L21,78 Z"
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF8250B9"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": "0.78 + 0.22 * sin(@phase * 6.2832)"
+          }
+         ]
+        }
+       },
+       {
+        "drawPath": {
+         "path": "M34,21 L34,70 L34,96 L16,52 Z"
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FFC58BFF"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": "0.78 + 0.22 * sin(@phase * 6.2832)"
+          }
+         ]
+        }
+       },
+       {
+        "drawPath": {
+         "path": "M43,37 L66,7 L86,32 L82,93 L61,112 L45,96 Z"
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF10151C"
+          },
+          {
+           "style": "stroke"
+          },
+          {
+           "strokeWidth": 3.5
+          },
+          {
+           "strokeJoin": "round"
+          },
+          {
+           "strokeCap": "round"
+          },
+          {
+           "alpha": "0.78 + 0.22 * sin(@phase * 6.2832)"
+          }
+         ]
+        }
+       },
+       {
+        "drawPath": {
+         "path": "M43,37 L66,7 L86,32 L82,93 L61,112 L45,96 Z"
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF8250B9"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": "0.78 + 0.22 * sin(@phase * 6.2832)"
+          }
+         ]
+        }
+       },
+       {
+        "drawPath": {
+         "path": "M66,7 L66,69 L61,112 L43,37 Z"
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FFC58BFF"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": "0.78 + 0.22 * sin(@phase * 6.2832)"
+          }
+         ]
+        }
+       },
+       {
+        "drawPath": {
+         "path": "M78,43 L101,23 L114,49 L107,88 L87,105 L81,82 Z"
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF10151C"
+          },
+          {
+           "style": "stroke"
+          },
+          {
+           "strokeWidth": 3.0
+          },
+          {
+           "strokeJoin": "round"
+          },
+          {
+           "strokeCap": "round"
+          },
+          {
+           "alpha": "0.78 + 0.22 * sin(@phase * 6.2832)"
+          }
+         ]
+        }
+       },
+       {
+        "drawPath": {
+         "path": "M78,43 L101,23 L114,49 L107,88 L87,105 L81,82 Z"
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF8250B9"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": "0.78 + 0.22 * sin(@phase * 6.2832)"
+          }
+         ]
+        }
+       },
+       {
+        "drawPath": {
+         "path": "M101,23 L101,69 L87,105 L78,43 Z"
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FFE6CEFF"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": "0.78 + 0.22 * sin(@phase * 6.2832)"
+          }
+         ]
+        }
+       },
+       {
+        "drawPath": {
+         "path": "M66,7 L86,32 L76,44 L66,30 Z"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

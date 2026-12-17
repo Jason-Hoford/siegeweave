@@ -1,0 +1,576 @@
+{
+ "header": {
+  "apiLevel": 7,
+  "width": 128,
+  "height": 128,
+  "profiles": 513,
+  "orderedResources": true,
+  "contentDescription": "bridge"
+ },
+ "root": [
+  {
+   "global": [
+    {
+     "resources": {
+      "variables": [
+       {
+        "phase": {
+         "value": 0.0,
+         "export": true
+        }
+       },
+       {
+        "team": {
+         "value": 0.0,
+         "export": true
+        }
+       }
+      ]
+     }
+    },
+    {
+     "canvas": {
+      "modifiers": [
+       "fillMaxSize"
+      ],
+      "commands": [
+       {
+        "scale": {
+         "sx": "width / 128",
+         "sy": "height / 128",
+         "pivotX": 0,
+         "pivotY": 0
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF343D47"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawRect": {
+         "left": 0.0,
+         "top": 0.0,
+         "right": 128.0,
+         "bottom": 128.0
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF5F6B76"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawRect": {
+         "left": 0.0,
+         "top": 0.0,
+         "right": 128.0,
+         "bottom": 128.0
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF9AA5AE"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawRect": {
+         "left": 4.0,
+         "top": 4.0,
+         "right": 124.0,
+         "bottom": 124.0
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF5F6B76"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawRect": {
+         "left": 10.0,
+         "top": 10.0,
+         "right": 118.0,
+         "bottom": 118.0
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF9AA5AE"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawRect": {
+         "left": 17.0,
+         "top": 17.0,
+         "right": 111.0,
+         "bottom": 111.0
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF5F6B76"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawRect": {
+         "left": 19.0,
+         "top": 19.0,
+         "right": 109.0,
+         "bottom": 109.0
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF343D47"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawRect": {
+         "left": 25.0,
+         "top": 25.0,
+         "right": 103.0,
+         "bottom": 103.0
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF9AA5AE"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawRect": {
+         "left": 29.0,
+         "top": 29.0,
+         "right": 99.0,
+         "bottom": 99.0
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FFD9DDE0"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawRect": {
+         "left": 0.0,
+         "top": 59.0,
+         "right": 128.0,
+         "bottom": 69.0
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FFD9DDE0"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawRect": {
+         "left": 59.0,
+         "top": 0.0,
+         "right": 69.0,
+         "bottom": 128.0
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF9AA5AE"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawRect": {
+         "left": 59.0,
+         "top": 59.0,
+         "right": 69.0,
+         "bottom": 69.0
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF343D47"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawRect": {
+         "left": 0.0,
+         "top": 0.0,
+         "right": 128.0,
+         "bottom": 4.0
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF343D47"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawRect": {
+         "left": 0.0,
+         "top": 124.0,
+         "right": 128.0,
+         "bottom": 128.0
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF343D47"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawRect": {
+         "left": 0.0,
+         "top": 0.0,
+         "right": 4.0,
+         "bottom": 128.0
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF343D47"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawRect": {
+         "left": 124.0,
+         "top": 0.0,
+         "right": 128.0,
+         "bottom": 128.0
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FFF2C230"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawRect": {
+         "left": 10.0,
+         "top": 10.0,
+         "right": 23.0,
+         "bottom": 15.0
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FFF2C230"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawRect": {
+         "left": 10.0,
+         "top": 113.0,
+         "right": 23.0,
+         "bottom": 118.0
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FFF2C230"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawRect": {
+         "left": 105.0,
+         "top": 10.0,
+         "right": 118.0,
+         "bottom": 15.0
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FFF2C230"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawRect": {
+         "left": 105.0,
+         "top": 113.0,
+         "right": 118.0,
+         "bottom": 118.0
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF343D47"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawCircle": {
+         "cx": 12.0,
+         "cy": 31.0,
+         "radius": 3.0
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF343D47"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawCircle": {
+         "cx": 12.0,
+         "cy": 97.0,
+         "radius": 3.0
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF343D47"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawCircle": {
+         "cx": 116.0,
+         "cy": 31.0,
+         "radius": 3.0
+        }
+       },
+       {
+        "paint": {
+         "ops": [
+          {
+           "color": "#FF343D47"
+          },
+          {
+           "style": "fill"
+          },
+          {
+           "alpha": 1.0
+          }
+         ]
+        }
+       },
+       {
+        "drawCircle": {
+         "cx": 116.0,
+         "cy": 97.0,
+         "radius": 3.0
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

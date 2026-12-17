@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+<g id="treads">
+  <rect x="22" y="35" width="19" height="60" rx="5" fill="#343D47" stroke="#10151C" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><line x1="25" y1="43" x2="38" y2="43" stroke="#5F6B76" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><line x1="25" y1="55" x2="38" y2="55" stroke="#5F6B76" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><line x1="25" y1="67" x2="38" y2="67" stroke="#5F6B76" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><line x1="25" y1="79" x2="38" y2="79" stroke="#5F6B76" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="87" y="35" width="19" height="60" rx="5" fill="#343D47" stroke="#10151C" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><line x1="90" y1="43" x2="103" y2="43" stroke="#5F6B76" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><line x1="90" y1="55" x2="103" y2="55" stroke="#5F6B76" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><line x1="90" y1="67" x2="103" y2="67" stroke="#5F6B76" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><line x1="90" y1="79" x2="103" y2="79" stroke="#5F6B76" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<g id="body">
+  <polygon points="38,24 90,24 100,34 100,94 90,104 38,104 28,94 28,34" fill="#9AA5AE" stroke="#10151C" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="32" y="33" width="64" height="63" rx="8" fill="#2F9BFF" stroke="#10151C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="32" y="78" width="64" height="18" rx="4" fill="#1B5FA8"/>
+  <circle cx="64" cy="60" r="30" fill="#343D47" stroke="#10151C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="64" cy="60" r="25" fill="#D9DDE0" stroke="#10151C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M 44 62 Q 44 42 64 42 Q 85 42 85 62 Q 75 53 64 55 Q 53 53 44 62 Z" fill="#9AA5AE"/>
+  <circle cx="64" cy="60" r="15" fill="#1B5FA8" stroke="#10151C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="50" y="91" width="28" height="7" rx="2" fill="#5F6B76" stroke="#10151C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<g id="glow">
+  <circle cx="64" cy="60" r="10" fill="#5CF2C2" stroke="#10151C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M 43 60 A 21 21 0 0 1 85 60" fill="none" stroke="#5CF2C2" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+</svg>

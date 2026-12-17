@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <g id="treads">
+    <rect x="8" y="40" width="24" height="82" rx="5" fill="#343D47" stroke="#10151C" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    <line x1="12" y1="48" x2="28" y2="48" stroke="#9AA5AE" stroke-width="3" stroke-linecap="round"/>
+    <line x1="12" y1="58" x2="28" y2="58" stroke="#9AA5AE" stroke-width="3" stroke-linecap="round"/>
+    <line x1="12" y1="68" x2="28" y2="68" stroke="#9AA5AE" stroke-width="3" stroke-linecap="round"/>
+    <line x1="12" y1="78" x2="28" y2="78" stroke="#9AA5AE" stroke-width="3" stroke-linecap="round"/>
+    <line x1="12" y1="88" x2="28" y2="88" stroke="#9AA5AE" stroke-width="3" stroke-linecap="round"/>
+    <line x1="12" y1="98" x2="28" y2="98" stroke="#9AA5AE" stroke-width="3" stroke-linecap="round"/>
+    <line x1="12" y1="108" x2="28" y2="108" stroke="#9AA5AE" stroke-width="3" stroke-linecap="round"/>
+    <rect x="96" y="40" width="24" height="82" rx="5" fill="#343D47" stroke="#10151C" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    <line x1="100" y1="48" x2="116" y2="48" stroke="#9AA5AE" stroke-width="3" stroke-linecap="round"/>
+    <line x1="100" y1="58" x2="116" y2="58" stroke="#9AA5AE" stroke-width="3" stroke-linecap="round"/>
+    <line x1="100" y1="68" x2="116" y2="68" stroke="#9AA5AE" stroke-width="3" stroke-linecap="round"/>
+    <line x1="100" y1="78" x2="116" y2="78" stroke="#9AA5AE" stroke-width="3" stroke-linecap="round"/>
+    <line x1="100" y1="88" x2="116" y2="88" stroke="#9AA5AE" stroke-width="3" stroke-linecap="round"/>
+    <line x1="100" y1="98" x2="116" y2="98" stroke="#9AA5AE" stroke-width="3" stroke-linecap="round"/>
+    <line x1="100" y1="108" x2="116" y2="108" stroke="#9AA5AE" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <g id="drill">
+    <polygon points="64,2 90,44 38,44" fill="#F2C230" stroke="#10151C" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    <line x1="56" y1="17" x2="72" y2="22" stroke="#10151C" stroke-width="4" stroke-linecap="round"/>
+    <line x1="49" y1="29" x2="79" y2="36" stroke="#10151C" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <g id="body">
+    <rect x="26" y="42" width="76" height="74" rx="8" fill="#5F6B76" stroke="#10151C" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="36" y="52" width="56" height="26" rx="5" fill="#D9DDE0" stroke="#10151C" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="36" y="86" width="56" height="22" rx="5" fill="#2F9BFF" stroke="#10151C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="48" y="58" width="32" height="10" rx="3" fill="#343D47"/>
+  </g>
+</svg>

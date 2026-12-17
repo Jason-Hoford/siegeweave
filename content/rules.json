@@ -1,0 +1,36 @@
+{
+  "coreHp": 1500,
+  "startingFlux": 300,
+  "income": 2,
+  "refund": 0.5,
+  "ship": {
+    "hp": 100,
+    "speed": 5,
+    "loadedSpeed": 3,
+    "respawn": 8,
+    "regen": 2,
+    "coreRegen": 20,
+    "buildRadius": 2.5,
+    "tetherRadius": 1.6
+  },
+  "coreKeepOut": 5,
+  "ore": {
+    "value": 60,
+    "rich": 2,
+    "fall": 2,
+    "refine": 3,
+    "queue": 3
+  },
+  "reserveCap": 300,
+  "activeCap": 500,
+  "spawnEvery": 0.2,
+  "surge": {
+    "every": 180,
+    "gain": 0.25
+  },
+  "overload": {
+    "after": 900,
+    "drain": 5
+  },
+  "breachCost": 6
+}

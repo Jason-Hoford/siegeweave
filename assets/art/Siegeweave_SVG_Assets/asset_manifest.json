@@ -1,0 +1,604 @@
+{
+  "version": 1,
+  "coordinateSystem": "SVG top-left origin; y down; north-facing sprites; 128 units = 1 tile; core covers 2\u00d72 tiles",
+  "teamColorMap": {
+    "#2F9BFF": "#FF8A1F",
+    "#1B5FA8": "#B3540A"
+  },
+  "pilotTintSource": "#F4F7F9",
+  "assets": {
+    "barrier.svg": {
+      "viewBox": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "groupsInDrawOrder": [
+        "base"
+      ],
+      "required": true,
+      "anchor": [
+        64,
+        64
+      ],
+      "footprintTiles": [
+        1,
+        1
+      ]
+    },
+    "sentinel.svg": {
+      "viewBox": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "groupsInDrawOrder": [
+        "base",
+        "turret"
+      ],
+      "required": true,
+      "anchor": [
+        64,
+        64
+      ],
+      "suggestedPartPivots": {
+        "turret": [
+          64,
+          64
+        ]
+      },
+      "footprintTiles": [
+        1,
+        1
+      ]
+    },
+    "scatter.svg": {
+      "viewBox": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "groupsInDrawOrder": [
+        "base",
+        "turret"
+      ],
+      "required": true,
+      "anchor": [
+        64,
+        64
+      ],
+      "suggestedPartPivots": {
+        "turret": [
+          64,
+          64
+        ]
+      },
+      "footprintTiles": [
+        1,
+        1
+      ]
+    },
+    "lance.svg": {
+      "viewBox": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "groupsInDrawOrder": [
+        "base",
+        "turret",
+        "glow"
+      ],
+      "required": true,
+      "anchor": [
+        64,
+        64
+      ],
+      "suggestedPartPivots": {
+        "turret": [
+          64,
+          64
+        ]
+      },
+      "rotateTogether": [
+        "turret",
+        "glow"
+      ],
+      "footprintTiles": [
+        1,
+        1
+      ]
+    },
+    "drag_field.svg": {
+      "viewBox": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "groupsInDrawOrder": [
+        "base",
+        "rotor",
+        "glow"
+      ],
+      "required": true,
+      "anchor": [
+        64,
+        64
+      ],
+      "suggestedPartPivots": {
+        "rotor": [
+          64,
+          64
+        ]
+      },
+      "footprintTiles": [
+        1,
+        1
+      ]
+    },
+    "interceptor.svg": {
+      "viewBox": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "groupsInDrawOrder": [
+        "base",
+        "turret"
+      ],
+      "required": true,
+      "anchor": [
+        64,
+        64
+      ],
+      "suggestedPartPivots": {
+        "turret": [
+          64,
+          64
+        ]
+      },
+      "footprintTiles": [
+        1,
+        1
+      ]
+    },
+    "fabricator.svg": {
+      "viewBox": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "groupsInDrawOrder": [
+        "base",
+        "arm",
+        "glow"
+      ],
+      "required": true,
+      "anchor": [
+        64,
+        64
+      ],
+      "suggestedPartPivots": {
+        "arm": [
+          64,
+          50
+        ]
+      },
+      "footprintTiles": [
+        1,
+        1
+      ]
+    },
+    "refinery.svg": {
+      "viewBox": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "groupsInDrawOrder": [
+        "base",
+        "rotor",
+        "glow"
+      ],
+      "required": true,
+      "anchor": [
+        64,
+        64
+      ],
+      "suggestedPartPivots": {
+        "rotor": [
+          64,
+          64
+        ]
+      },
+      "footprintTiles": [
+        1,
+        1
+      ]
+    },
+    "skimmer.svg": {
+      "viewBox": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "groupsInDrawOrder": [
+        "body",
+        "glow"
+      ],
+      "required": true,
+      "anchor": [
+        64,
+        64
+      ]
+    },
+    "bulwark.svg": {
+      "viewBox": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "groupsInDrawOrder": [
+        "treads",
+        "body"
+      ],
+      "required": true,
+      "anchor": [
+        64,
+        64
+      ]
+    },
+    "breaker.svg": {
+      "viewBox": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "groupsInDrawOrder": [
+        "treads",
+        "body",
+        "drill"
+      ],
+      "required": true,
+      "anchor": [
+        64,
+        64
+      ],
+      "suggestedPartPivots": {
+        "drill": [
+          64,
+          39
+        ]
+      }
+    },
+    "wisp.svg": {
+      "viewBox": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "groupsInDrawOrder": [
+        "body",
+        "rotor"
+      ],
+      "required": true,
+      "anchor": [
+        64,
+        64
+      ],
+      "suggestedPartPivots": {
+        "rotor": [
+          64,
+          60
+        ]
+      }
+    },
+    "disruptor.svg": {
+      "viewBox": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "groupsInDrawOrder": [
+        "body",
+        "rotor",
+        "glow"
+      ],
+      "required": true,
+      "anchor": [
+        64,
+        64
+      ],
+      "suggestedPartPivots": {
+        "rotor": [
+          64,
+          62
+        ]
+      }
+    },
+    "aegis.svg": {
+      "viewBox": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "groupsInDrawOrder": [
+        "treads",
+        "body",
+        "glow"
+      ],
+      "required": true,
+      "anchor": [
+        64,
+        64
+      ]
+    },
+    "core.svg": {
+      "viewBox": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "groupsInDrawOrder": [
+        "base",
+        "rotor",
+        "glow"
+      ],
+      "required": true,
+      "anchor": [
+        64,
+        64
+      ],
+      "suggestedPartPivots": {
+        "rotor": [
+          64,
+          64
+        ]
+      },
+      "footprintTiles": [
+        2,
+        2
+      ]
+    },
+    "ship.svg": {
+      "viewBox": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "groupsInDrawOrder": [
+        "body",
+        "engines",
+        "glow"
+      ],
+      "required": true,
+      "anchor": [
+        64,
+        64
+      ]
+    },
+    "ore.svg": {
+      "viewBox": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "groupsInDrawOrder": [
+        "rock",
+        "glow"
+      ],
+      "required": true,
+      "anchor": [
+        64,
+        64
+      ]
+    },
+    "ore_rich.svg": {
+      "viewBox": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "groupsInDrawOrder": [
+        "rock",
+        "glow"
+      ],
+      "required": true,
+      "anchor": [
+        64,
+        64
+      ]
+    },
+    "relay.svg": {
+      "viewBox": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "groupsInDrawOrder": [
+        "base",
+        "glow"
+      ],
+      "required": true,
+      "anchor": [
+        64,
+        64
+      ],
+      "footprintTiles": [
+        1,
+        1
+      ]
+    },
+    "bridge.svg": {
+      "viewBox": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "groupsInDrawOrder": [
+        "base"
+      ],
+      "required": true,
+      "anchor": [
+        64,
+        64
+      ],
+      "footprintTiles": [
+        1,
+        1
+      ]
+    },
+    "logo.svg": {
+      "viewBox": [
+        0,
+        0,
+        800,
+        240
+      ],
+      "groupsInDrawOrder": [
+        "logo"
+      ],
+      "required": false
+    },
+    "launcher.svg": {
+      "viewBox": [
+        0,
+        0,
+        108,
+        108
+      ],
+      "groupsInDrawOrder": [
+        "icon"
+      ],
+      "required": false
+    },
+    "title_art.svg": {
+      "viewBox": [
+        0,
+        0,
+        1600,
+        720
+      ],
+      "groupsInDrawOrder": [
+        "scene"
+      ],
+      "required": false
+    },
+    "ic_flux.svg": {
+      "viewBox": [
+        0,
+        0,
+        64,
+        64
+      ],
+      "groupsInDrawOrder": [
+        "icon"
+      ],
+      "required": false
+    },
+    "ic_grab.svg": {
+      "viewBox": [
+        0,
+        0,
+        64,
+        64
+      ],
+      "groupsInDrawOrder": [
+        "icon"
+      ],
+      "required": false
+    },
+    "ic_drop.svg": {
+      "viewBox": [
+        0,
+        0,
+        64,
+        64
+      ],
+      "groupsInDrawOrder": [
+        "icon"
+      ],
+      "required": false
+    },
+    "ic_build.svg": {
+      "viewBox": [
+        0,
+        0,
+        64,
+        64
+      ],
+      "groupsInDrawOrder": [
+        "icon"
+      ],
+      "required": false
+    },
+    "ic_switch.svg": {
+      "viewBox": [
+        0,
+        0,
+        64,
+        64
+      ],
+      "groupsInDrawOrder": [
+        "icon"
+      ],
+      "required": false
+    },
+    "ic_launch.svg": {
+      "viewBox": [
+        0,
+        0,
+        64,
+        64
+      ],
+      "groupsInDrawOrder": [
+        "icon"
+      ],
+      "required": false
+    },
+    "ic_upgrade.svg": {
+      "viewBox": [
+        0,
+        0,
+        64,
+        64
+      ],
+      "groupsInDrawOrder": [
+        "icon"
+      ],
+      "required": false
+    },
+    "ic_recycle.svg": {
+      "viewBox": [
+        0,
+        0,
+        64,
+        64
+      ],
+      "groupsInDrawOrder": [
+        "icon"
+      ],
+      "required": false
+    }
+  }
+}

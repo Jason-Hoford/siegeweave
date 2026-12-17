@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <g id="base">
+    <rect x="0" y="0" width="128" height="128" rx="0" fill="#5F6B76"/>
+    <rect x="2" y="2" width="124" height="28" rx="3" fill="#9AA5AE" stroke="#10151C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="2" y="34" width="124" height="28" rx="3" fill="#9AA5AE" stroke="#10151C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="2" y="66" width="124" height="28" rx="3" fill="#9AA5AE" stroke="#10151C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="2" y="98" width="124" height="28" rx="3" fill="#9AA5AE" stroke="#10151C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="12" cy="16" r="3" fill="#10151C"/>
+    <circle cx="12" cy="48" r="3" fill="#10151C"/>
+    <circle cx="12" cy="80" r="3" fill="#10151C"/>
+    <circle cx="12" cy="112" r="3" fill="#10151C"/>
+    <circle cx="116" cy="16" r="3" fill="#10151C"/>
+    <circle cx="116" cy="48" r="3" fill="#10151C"/>
+    <circle cx="116" cy="80" r="3" fill="#10151C"/>
+    <circle cx="116" cy="112" r="3" fill="#10151C"/>
+  </g>
+</svg>

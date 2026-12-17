@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+<g id="body">
+  <polygon points="64,33 73,47 99,54 99,69 77,66 75,89 64,96 53,89 51,66 29,69 29,54 55,47" fill="#D9DDE0" stroke="#10151C" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="34,56 55,51 54,66 34,66" fill="#1B5FA8" stroke="#10151C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="73,51 94,56 94,66 74,66" fill="#1B5FA8" stroke="#10151C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="64,38 73,50 73,82 64,90 55,82 55,50" fill="#2F9BFF" stroke="#10151C" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="59" y="75" width="10" height="9" rx="2" fill="#5CF2C2" stroke="#10151C" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<g id="rotor">
+  <circle cx="64" cy="60" r="15" fill="#343D47" stroke="#10151C" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="64" cy="60" r="12" fill="#5F6B76" stroke="#10151C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="61,47 67,47 66,57 77,57 77,63 67,62 67,73 61,73 62,63 51,63 51,57 61,58" fill="#D9DDE0" stroke="#10151C" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="64" cy="60" r="4" fill="#1B5FA8" stroke="#10151C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+</svg>

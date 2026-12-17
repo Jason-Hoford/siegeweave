@@ -1,0 +1,900 @@
+#!/usr/bin/env node
+// Writes every RemoteCompose document of the UI as JSON, then validates and compiles each one to `.rc`.
+//
+//   node build-docs.mjs <content dir> <parts.json> <json dir> <assets dir> <path to rc.mjs>
+//
+// Output: <json dir>/<name>.json (the sources, for reading and for `rc.mjs validate`),
+//         <assets dir>/rc/<name>.rc (what the app loads) and <assets dir>/rc/index.json (sizes the host needs).
+//
+// Labels come from the content JSON and pictures from the art (`assets/rc/parts.json`), so a new structure, unit
+// or mission needs no change here.
+//
+// What the JSON dialect allows shapes all of this:
+// - Text is fixed when the document is compiled. Only numbers change at run time (`textFromFloat`).
+// - Nothing can be added or removed at run time. A part is hidden by giving it a width or height of
+//   `flag * size`, where the host sets the flag variable to 0 or 1.
+// - Sizes are dp (`densityBehavior: 2`).
+// Every variable is a named float the host sets; every tap is a named host action. See `MatchVariables` and
+// `MatchActions` in this module for the other end.
+
+import { execFile } from "node:child_process";
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const [contentDir, partsFile, jsonDir, assetsDir, rcTool] = process.argv.slice(2);
+if (!contentDir || !partsFile || !jsonDir || !assetsDir || !rcTool) {
+  console.error("usage: build-docs.mjs <content dir> <parts.json> <json dir> <assets dir> <rc.mjs>");
+  process.exit(2);
+}
+
+const read = (name) => JSON.parse(readFileSync(join(contentDir, name), "utf8"));
+const parts = JSON.parse(readFileSync(partsFile, "utf8"));
+const structures = read("structures.json").structures;
+const units = read("units.json").units;
+const difficulties = read("difficulty.json").difficulties;
+const missions = readdirSync(join(contentDir, "missions"))
+  .filter((f) => /^mission_\d+\.json$/.test(f))
+  .sort()
+  .map((f) => read(join("missions", f)));
+
+// ---- Look ----------------------------------------------------------------------------------------------
+
+const C = {
+  bar: "#E6131A22",
+  card: "#F51A232D",
+  scrim: "#B0060A0F",
+  menu: "#FF141C24",
+  button: "#FF2E3A45",
+  accent: "#FF1B5FA8",
+  danger: "#FF8C3A22",
+  dim: "#B0101418",
+  text: "#FFF4F7F9",
+  soft: "#FF9AA5AE",
+  amber: "#FFF2C230",
+  red: "#FFFF8A1F",
+  cyan: "#FF5CF2C2",
+  ally: "#FF2F9BFF",
+  rival: "#FFFF8A1F",
+};
+
+/** Sizes the host also needs; written to index.json. All dp. */
+const LAYOUT = {
+  topBar: 40,
+  bottomBar: 64,
+  slotWidth: 60,
+  slotGap: 4,
+  barPadding: 4,
+  cardWidth: 520,
+  fabricatorCard: 124,
+  /** The army panel without its units, which take a slot each. */
+  armyBase: 208,
+  sideCard: 340,
+  actionWidth: 98,
+  actionHeight: 60,
+  hintWidth: 440,
+  hintHeight: 34,
+  netWidth: 180,
+  netHeight: 92,
+};
+
+// ---- Building blocks -----------------------------------------------------------------------------------
+
+const text = (value, size = 14, color = C.text, more = {}) => ({
+  text: { value: String(value), fontSize: size, color, ...more },
+});
+const bold = (value, size = 14, color = C.text) => text(value, size, color, { fontWeight: 700 });
+
+/** TextFromFloat flags: no padding in front of the number (4), round instead of cutting (512). */
+const NUMBER_FLAGS = 4 | 512;
+
+/** A whole number that follows the variable or expression [value]. */
+const num = (value, size = 14, color = C.text) => ({
+  text: { textFromFloat: { value, whole: 6, decimal: 0, flags: NUMBER_FLAGS }, fontSize: size, color },
+});
+
+const gap = (width) => ({ spacer: { modifiers: [{ width }] } });
+const vgap = (height) => ({ spacer: { modifiers: [{ height }] } });
+const stretch = () => ({ spacer: { modifiers: [{ weight: 1 }] } });
+
+const row = (children, more = {}) => ({
+  row: { verticalAlignment: "center", ...more, children },
+});
+const column = (children, more = {}) => ({ column: { ...more, children } });
+
+const CLIP_SQUARE = { clip: { type: "roundRect", radius: 0 } };
+
+/** Shows [child] only while [flag] is 1, by collapsing its width. */
+const showWide = (flag, width, height, child) => ({
+  box: {
+    modifiers: [{ width: `${flag} * ${width}` }, { height }, CLIP_SQUARE],
+    horizontalAlignment: "start",
+    verticalAlignment: "center",
+    children: [child],
+  },
+});
+
+/** Shows [child] only while [flag] is 1, by collapsing its height. */
+const showTall = (flag, width, height, child, align = "start") => ({
+  box: {
+    modifiers: [{ width }, { height: `${flag} * ${height}` }, CLIP_SQUARE],
+    horizontalAlignment: align,
+    verticalAlignment: "center",
+    children: [child],
+  },
+});
+
+
+/** A still drawing from the art, [width] by [height] dp. */
+const picture = (name, width, height = width) => ({
+  canvas: {
+    modifiers: [{ width }, { height }],
+    commands: [
+      { scale: { sx: `width / ${parts[name].width}`, sy: `height / ${parts[name].height}`, pivotX: 0, pivotY: 0 } },
+      ...parts[name].commands,
+    ],
+  },
+});
+
+/**
+ * A button that sends the host action [action] (with [value], if given). `sub` is what goes under the label.
+ * `dim` is a flag that greys it out; `mark` is a flag that underlines it as the current choice.
+ */
+function button(label, action, { value, width = 120, height = 44, color = C.button, sub, dim, mark, size = 14, describe } = {}) {
+  const lines = label ? [bold(label, size)] : [];
+  if (sub) lines.push(sub);
+  const layers = [column(lines, { horizontalAlignment: "center" })];
+  if (mark) {
+    layers.push(
+      column(
+        [
+          vgap(height - 4),
+          { box: { modifiers: [{ width: `${mark} * ${width}` }, { height: 4 }, { background: C.cyan }] } },
+        ],
+        { horizontalAlignment: "center" },
+      ),
+    );
+  }
+  if (dim) layers.push({ box: { modifiers: [{ width: `${dim} * ${width}` }, { height }, { background: C.dim }] } });
+  const onClick = { type: "hostNamedAction", name: action };
+  if (value !== undefined) onClick.value = String(value);
+  return {
+    box: {
+      modifiers: [
+        { width },
+        { height },
+        { clip: { type: "roundRect", radius: 8 } },
+        { background: color },
+        { semantics: { clickable: true, contentDescription: describe || label || action } },
+        { onClick },
+      ],
+      horizontalAlignment: "center",
+      verticalAlignment: "center",
+      children: layers,
+    },
+  };
+}
+
+/** A document under construction. It collects the variables its parts use. */
+class Doc {
+  constructor(name, width, height) {
+    this.name = name;
+    this.width = width;
+    this.height = height;
+    this.vars = new Map();
+  }
+
+  /** Declares host variable [name] and returns the reference to use in the document. */
+  v(name, initial = 0) {
+    this.vars.set(name, initial);
+    return `@${name}`;
+  }
+
+  json(root) {
+    return {
+      header: {
+        apiLevel: 7,
+        width: this.width,
+        height: this.height,
+        contentDescription: this.name,
+        profiles: 513,
+        orderedResources: true,
+        densityBehavior: 2,
+      },
+      root: [
+        {
+          global: [
+            { resources: { variables: [...this.vars].map(([k, value]) => ({ [k]: { value, export: true } })) } },
+            root,
+          ],
+        },
+      ],
+    };
+  }
+}
+
+const docs = [];
+function add(doc, root) {
+  docs.push({ name: doc.name, json: doc.json(root) });
+}
+
+/** A full-screen dimmed layer with a card of [children] in the middle. */
+function dialog(doc, children, background = C.scrim) {
+  add(doc, {
+    box: {
+      modifiers: ["fillMaxSize", { background }],
+      horizontalAlignment: "center",
+      verticalAlignment: "center",
+      children: [
+        {
+          column: {
+            modifiers: [{ clip: { type: "roundRect", radius: 14 } }, { background: C.card }, { padding: 20 }],
+            horizontalAlignment: "center",
+            children,
+          },
+        },
+      ],
+    },
+  });
+}
+
+const pad2 = (n) => String(n).padStart(2, "0");
+const upper = (s) => s.toUpperCase();
+const allowed = (list, ids) => list.filter((x) => ids.includes(x.id));
+
+// ---- In-match panels -----------------------------------------------------------------------------------
+
+/** A bar [width] dp long, filled to the 0..1 variable [share]. */
+const meter = (share, width, color) => ({
+  box: {
+    modifiers: [{ width }, { height: 9 }, { clip: { type: "roundRect", radius: 4 } }, { background: "#FF343D47" }],
+    horizontalAlignment: "start",
+    children: [{ box: { modifiers: [{ width: `${share} * ${width}` }, { height: 9 }, { background: color }] } }],
+  },
+});
+
+function hud() {
+  const d = new Doc("hud", 800, LAYOUT.topBar);
+  const label = (s) => text(s, 10, C.soft);
+  add(
+    d,
+    row(
+      [
+        gap(6),
+        picture("ic_flux", 18),
+        gap(5),
+        num(d.v("flux"), 19, C.cyan),
+        gap(16),
+        label("YOU "),
+        gap(4),
+        meter(d.v("coreA", 1), 90, C.ally),
+        gap(5),
+        num(d.v("coreAHp"), 11, C.soft),
+        gap(12),
+        label("RIVAL "),
+        gap(4),
+        meter(d.v("coreB", 1), 90, C.rival),
+        gap(5),
+        num(d.v("coreBHp"), 11, C.soft),
+        gap(14),
+        num(d.v("minutes"), 14),
+        text(":", 14),
+        num(d.v("tens"), 14),
+        num(d.v("ones"), 14),
+        gap(12),
+        showWide(d.v("surging"), 92, 30, row([label("SURGE +"), num(d.v("surge"), 13, C.amber), text("%", 11, C.amber)])),
+        showWide(d.v("overload"), 110, 30, bold("CORES FAILING", 11, C.red)),
+        stretch(),
+        showWide(d.v("showFps"), 56, 30, row([num(d.v("fps"), 12, C.soft), text(" fps", 10, C.soft)])),
+        // Game speed is a solo control: in co-op both phones must run at the same pace.
+        showWide(
+          d.v("solo", 1),
+          50,
+          30,
+          row([
+            button("", "speed", { width: 44, height: 30, describe: "speed", sub: row([num(d.v("speed", 1), 13), text("x", 13)]) }),
+            gap(6),
+          ]),
+        ),
+        button("PAUSE", "pause", { width: 64, height: 30, size: 11 }),
+      ],
+      { modifiers: ["fillMaxSize", { background: C.bar }, { padding: 5 }] },
+    ),
+  );
+}
+
+const bar = (children) =>
+  row(children, {
+    modifiers: ["fillMaxSize", { clip: { type: "roundRect", radius: 10 } }, { background: C.bar }, { padding: LAYOUT.barPadding }],
+  });
+
+/** What can be built in a mission: one slot each, in catalog order. */
+function palette(m) {
+  const list = allowed(structures, m.structures);
+  const d = new Doc(`palette_${pad2(m.number)}`, list.length * (LAYOUT.slotWidth + LAYOUT.slotGap) + 2 * LAYOUT.barPadding, LAYOUT.bottomBar);
+  add(
+    d,
+    bar(
+      list.flatMap((s) => [
+        button("", "pick", {
+          value: s.id,
+          width: LAYOUT.slotWidth,
+          height: 56,
+          describe: s.name,
+          sub: column([picture(s.id, 34), vgap(2), num(String(s.tiers[0].cost), 12, C.cyan)], { horizontalAlignment: "center" }),
+          dim: d.v(`dim_${s.id}`),
+          mark: d.v(`build_${s.id}`),
+        }),
+        gap(LAYOUT.slotGap),
+      ]),
+    ),
+  );
+}
+
+/** The card of a selected structure: its state, its next level, its refund, and what a fabricator makes. */
+function structureCard(s) {
+  const fabricator = s.kind === "fabricator";
+  const d = new Doc(`card_${s.id}`, LAYOUT.cardWidth, fabricator ? LAYOUT.fabricatorCard : LAYOUT.bottomBar);
+  const mine = d.v("mine", 1);
+  const upgrade = (level) =>
+    showWide(
+      `${mine} * ${d.v(`next${level}`)}`,
+      142,
+      56,
+      button("", "upgrade", {
+        width: 138,
+        height: 56,
+        color: C.accent,
+        describe: `Upgrade to ${s.tiers[level].name}`,
+        dim: d.v("dimUpgrade"),
+        sub: row([
+          picture("ic_upgrade", 22),
+          gap(7),
+          column([bold(s.tiers[level].name, 12), row([num(d.v("upgradeCost"), 13, C.cyan), text(" flux", 10, C.soft)])]),
+        ]),
+      }),
+    );
+  const main = row([
+    gap(4),
+    picture(s.id, 44),
+    gap(8),
+    column(
+      [
+        bold(upper(s.name), 14),
+        row([text("LEVEL ", 10, C.soft), num(d.v("level", 1), 12), text("   HP ", 10, C.soft), num(d.v("hp"), 12)]),
+        showTall(`(1 - ${mine})`, 130, 14, text("RIVAL'S", 10, C.rival)),
+      ],
+      { modifiers: [{ width: 152 }] },
+    ),
+    stretch(),
+    upgrade(1),
+    upgrade(2),
+    showWide(
+      mine,
+      98,
+      56,
+      button("", "recycle", {
+        width: 94,
+        height: 56,
+        color: C.danger,
+        describe: "Recycle",
+        sub: row([picture("ic_recycle", 22), gap(6), column([bold("Recycle", 11), row([text("+", 12, C.cyan), num(d.v("refund"), 13, C.cyan)])])]),
+      }),
+    ),
+    button("X", "deselect", { width: 40, height: 56, describe: "Close" }),
+  ]);
+  if (!fabricator) return add(d, bar([main]));
+  const products = units.map((u) =>
+    showWide(
+      d.v(`can_${u.id}`),
+      80,
+      54,
+      button("", "produce", {
+        value: u.id,
+        width: 76,
+        height: 54,
+        describe: u.name,
+        mark: d.v(`makes_${u.id}`),
+        sub: row([picture(u.id, 34), column([text(u.name, 9), text(`${u.production}s`, 10, C.soft)])]),
+      }),
+    ),
+  );
+  add(
+    d,
+    column([showTall(mine, LAYOUT.cardWidth - 8, 58, row(products)), { row: { verticalAlignment: "center", children: main.row.children } }], {
+      modifiers: ["fillMaxSize", { clip: { type: "roundRect", radius: 10 } }, { background: C.bar }, { padding: LAYOUT.barPadding }],
+    }),
+  );
+}
+
+/** Picking what to launch: tap a unit to leave it out, then a share of what is in reserve. */
+function army(m) {
+  const d = new Doc(`army_${pad2(m.number)}`, LAYOUT.armyBase + allowed(units, m.units).length * (LAYOUT.slotWidth + LAYOUT.slotGap), LAYOUT.bottomBar);
+  const share = (label, value, color) =>
+    button(label, "deploy", { value, width: 48, height: 56, size: 12, color, describe: `Launch ${label}` });
+  add(
+    d,
+    bar([
+      ...allowed(units, m.units).flatMap((u) => [
+        button("", "include", {
+          value: u.id,
+          width: LAYOUT.slotWidth,
+          height: 56,
+          describe: u.name,
+          mark: d.v(`takes_${u.id}`, 1),
+          sub: column([picture(u.id, 32), num(d.v(`has_${u.id}`), 13)], { horizontalAlignment: "center" }),
+        }),
+        gap(4),
+      ]),
+      stretch(),
+      share("25%", 25, C.button),
+      gap(4),
+      share("50%", 50, C.button),
+      gap(4),
+      share("ALL", 100, C.accent),
+      gap(4),
+      button("X", "army", { width: 36, height: 56, describe: "Close" }),
+    ]),
+  );
+}
+
+/** The big thumb buttons. The host shows the one that makes sense where the ship is. */
+const ACTIONS = { grab: "GRAB", drop: "DROP", switch: "SWITCH", build: "BUILD" };
+
+function thumbButton(name, label, icon, color, extra) {
+  const d = new Doc(name, LAYOUT.actionWidth, LAYOUT.actionHeight);
+  add(
+    d,
+    button("", name, {
+      width: LAYOUT.actionWidth,
+      height: LAYOUT.actionHeight,
+      color,
+      describe: label,
+      sub: row([picture(icon, 28), gap(6), column([bold(label, 12), ...(extra ? [extra(d)] : [])])]),
+    }),
+  );
+}
+
+/** Short messages shown above the bottom bar. The host picks one by name; most are refusals by the simulation. */
+const HINTS = {
+  ship_down: "Your ship is being rebuilt",
+  not_available: "Not available in this mission",
+  bad_tile: "You cannot build there",
+  occupied: "Something already stands there",
+  units_in_way: "Units are in the way",
+  too_far: "Fly closer",
+  keep_out: "Too close to the rival's core",
+  not_enough_flux: "Not enough Flux. Tow minerals to a refinery",
+  would_block_route: "That would seal the route. Leave the swarm a way through",
+  max_tier: "Already at the top level",
+  nothing_near: "Nothing in reach",
+  not_in_reserve: "No units in reserve yet. Fabricators fill it",
+  field_full: "The field is full. Wait for units to land",
+  incoming: "Rival swarm launched",
+  surge: "Flux surge: minerals pay more and fabricators run faster",
+  overload: "Both cores are overloading. Finish it",
+  stall: "Waiting for your partner's phone",
+  build_mode: "Tap or drag on the map to build. Tap the slot again to stop",
+  first_ore: "Fly over a fallen mineral and tap GRAB",
+  first_tow: "Tow it to your refinery",
+  first_reserve: "Units are in reserve. Tap LAUNCH when you have enough",
+};
+
+function hint(id, message) {
+  add(new Doc(`hint_${id}`, LAYOUT.hintWidth, LAYOUT.hintHeight), {
+    box: {
+      modifiers: ["fillMaxSize", { clip: { type: "roundRect", radius: 10 } }, { background: C.bar }],
+      horizontalAlignment: "center",
+      verticalAlignment: "center",
+      children: [text(message, 13)],
+    },
+  });
+}
+
+// ---- Screens -------------------------------------------------------------------------------------------
+
+const fullScreen = (children, background = C.menu) =>
+  column(children, {
+    modifiers: ["fillMaxSize", { background }, { padding: 14 }],
+    horizontalAlignment: "center",
+    verticalAlignment: "center",
+  });
+
+/** The scene behind the title, cropped to fill whatever shape the screen is. */
+function titleScene() {
+  const { width, height, commands } = parts.title_art;
+  const scale = `max(width / ${width}, height / ${height})`;
+  add(new Doc("title_scene", 800, 360), {
+    canvas: {
+      modifiers: ["fillMaxSize"],
+      commands: [
+        { translate: { dx: `(width - ${width} * ${scale}) / 2`, dy: `(height - ${height} * ${scale}) / 2` } },
+        { scale: { sx: scale, sy: scale, pivotX: 0, pivotY: 0 } },
+        ...commands,
+      ],
+    },
+  });
+}
+
+/** The first screen: play on this phone, or link two phones. */
+function title() {
+  const d = new Doc("title", 800, 360);
+  add(
+    d,
+    fullScreen(
+      [
+        picture("logo", 400, 120),
+        vgap(10),
+        button("PLAY SOLO", "play", { width: 250, height: 50, size: 16, color: C.accent }),
+        vgap(8),
+        row([
+          button("HOST GAME", "host", { width: 121, height: 44, size: 12 }),
+          gap(8),
+          button("JOIN GAME", "join", { width: 121, height: 44, size: 12 }),
+        ]),
+        vgap(8),
+        button("SETTINGS", "settings", { width: 250, height: 38, size: 12 }),
+        vgap(10),
+        text("Host and join to play together against the rival over Bluetooth.", 11, C.text),
+      ],
+      "#80101820",
+    ),
+  );
+}
+
+function missionSelect() {
+  const d = new Doc("missions", 800, 360);
+  const perRow = 4;
+  const rows = [];
+  for (let i = 0; i < missions.length; i += perRow) {
+    const cells = missions.slice(i, i + perRow).flatMap((m) => [
+      button(m.name, "mission", {
+        value: m.number,
+        width: 166,
+        height: 88,
+        size: 14,
+        dim: d.v(`lock_${m.number}`),
+        sub: column(
+          [
+            vgap(3),
+            row([text("MISSION ", 10, C.soft), text(m.number, 12, C.amber)]),
+            vgap(3),
+            row(
+              difficulties.map((x, k) =>
+                showWide(`max(0, min(1, ${d.v(`won_${m.number}`)} - ${k}))`, 48, 14, text(upper(x.name), 10, C.cyan)),
+              ),
+            ),
+          ],
+          { horizontalAlignment: "center" },
+        ),
+      }),
+      gap(10),
+    ]);
+    rows.push(row(cells), vgap(10));
+  }
+  add(
+    d,
+    fullScreen([
+      bold("CAMPAIGN", 24),
+      text("A mission opens when the one before it is won, alone or together.", 12, C.soft),
+      vgap(12),
+      ...rows,
+      vgap(4),
+      row([button("BACK", "back", { width: 130, height: 38, size: 12 }), gap(10), button("SETTINGS", "settings", { width: 130, height: 38, size: 12 })]),
+    ]),
+  );
+}
+
+const sideCard = (children) =>
+  column(children, { modifiers: ["fillMaxSize", { background: C.card }, { padding: 14 }], verticalAlignment: "center" });
+const inner = LAYOUT.sideCard - 28;
+
+/** A row of buttons to pick a difficulty. */
+const difficultyChoice = (d, dim) =>
+  row(
+    difficulties.flatMap((x) => [
+      button(upper(x.name), "difficulty", {
+        value: x.id,
+        width: Math.floor((inner - 12) / 3),
+        height: 38,
+        size: 11,
+        mark: d.v(`difficulty_${x.id}`),
+        dim,
+      }),
+      gap(6),
+    ]),
+  );
+
+/** What each difficulty changes, said out loud: the rival otherwise plays by the player's rules. */
+const difficultyNotes = (d, key, scale = 1) =>
+  difficulties.map((x) =>
+    showTall(d.v(`difficulty_${x.id}`), inner, 16, text(`Rival income ${Math.round(x[key] * scale * 100)}% of yours, orders every ${x.decision} s`, 11, C.soft)),
+  );
+
+function briefing(m) {
+  const d = new Doc(`briefing_${pad2(m.number)}`, LAYOUT.sideCard, 360);
+  const before = missions.filter((x) => x.number < m.number);
+  const fresh = [
+    ...allowed(structures, m.structures).filter((s) => !before.some((x) => x.structures.includes(s.id))),
+    ...allowed(units, m.units).filter((u) => !before.some((x) => x.units.includes(u.id))),
+  ];
+  add(
+    d,
+    sideCard([
+      row([text(`MISSION ${m.number}`, 11, C.soft), text("   RIVAL: ", 11, C.soft), text(upper(m.rival.name), 11, C.rival)]),
+      bold(m.name, 24),
+      vgap(6),
+      ...m.briefing.map((line) => text(line, 12, C.text, { modifiers: [{ width: inner }] })),
+      vgap(8),
+      ...(fresh.length
+        ? [bold("NEW", 11, C.cyan), vgap(3), row(fresh.flatMap((x) => [picture(x.id, 34), gap(5)])), text(fresh.map((x) => x.name).join(", "), 11, C.soft, { modifiers: [{ width: inner }] }), vgap(8)]
+        : []),
+      difficultyChoice(d),
+      vgap(4),
+      ...difficultyNotes(d, "income", m.rival.income ?? 1),
+      vgap(10),
+      row([button("BACK", "back", { width: 96 }), gap(10), button("START", "start", { width: 170, color: C.accent })]),
+    ]),
+  );
+}
+
+/** The two-phone lobby. The host picks mission and difficulty (`guest` greys them out for the joiner). */
+function lobbyCoop() {
+  const d = new Doc("lobby_coop", LAYOUT.sideCard, 360);
+  const guest = d.v("guest");
+  const readiness = (label, flag, color) =>
+    row([
+      text(label, 12, color),
+      showWide(flag, 60, 16, bold("READY", 12, C.cyan)),
+      showWide(`(1 - ${flag})`, 80, 16, text("choosing", 12, C.soft)),
+    ]);
+  const meReady = d.v("meReady");
+  add(
+    d,
+    sideCard([
+      row([bold("CO-OP LOBBY", 19), stretch(), text("PING ", 10, C.soft), num(d.v("rtt"), 12), text(" ms", 10, C.soft)], {
+        modifiers: [{ width: inner }],
+      }),
+      text("One team: you share Flux, reserve and core.", 11, C.soft),
+      vgap(8),
+      row([
+        button("<", "mission_prev", { width: 44, height: 38, dim: guest }),
+        gap(12),
+        bold("MISSION ", 14, C.soft),
+        num(d.v("mission", 1), 22),
+        gap(12),
+        button(">", "mission_next", { width: 44, height: 38, dim: guest }),
+      ]),
+      ...missions.map((m) => showTall(d.v(`is_${m.number}`), inner, 18, text(m.name, 13, C.amber))),
+      vgap(8),
+      difficultyChoice(d, guest),
+      vgap(4),
+      vgap(4),
+      readiness("YOU  ", meReady, C.ally),
+      readiness("PARTNER  ", d.v("partnerReady"), C.ally),
+      vgap(10),
+      row([
+        button("LEAVE", "leave", { width: 96, color: C.danger }),
+        gap(10),
+        button("READY", "ready_toggle", { width: 170, color: C.accent, mark: meReady }),
+      ]),
+    ]),
+  );
+}
+
+/** Full-screen messages while two phones find each other, and when that fails. */
+function connecting() {
+  dialog(new Doc("connect_host", 800, 360), [
+    bold("HOSTING A GAME", 24),
+    vgap(10),
+    text("Waiting for your partner to tap Join game on their phone.", 13),
+    text("Keep the two phones close together.", 12, C.soft),
+    vgap(16),
+    button("CANCEL", "leave", { width: 140 }),
+  ]);
+  const join = new Doc("connect_join", 800, 360);
+  dialog(join, [
+    bold("LOOKING FOR A HOST", 24),
+    vgap(10),
+    text("Ask your partner to tap Host game on their phone.", 13),
+    row([text("Phones tried: ", 12, C.soft), num(join.v("tried"), 12, C.soft)]),
+    vgap(16),
+    button("CANCEL", "leave", { width: 140 }),
+  ]);
+  const lost = new Doc("reconnect", 800, 360);
+  dialog(lost, [
+    bold("CONNECTION LOST", 24, C.red),
+    vgap(10),
+    text("Trying to reach your partner's phone.", 13),
+    row([num(lost.v("reconnectSecs"), 14, C.amber), text(" s before the game ends", 12, C.soft)]),
+    vgap(16),
+    button("QUIT", "leave", { width: 140, color: C.danger }),
+  ]);
+}
+
+const NOTICES = {
+  content: ["DIFFERENT GAME DATA", "The two phones have different game data. Update both and try again."],
+  app: ["DIFFERENT VERSIONS", "The two phones run different versions of the game. Update both and try again."],
+  protocol: ["DIFFERENT VERSIONS", "The two phones cannot talk to each other. Update both and try again."],
+  left: ["PARTNER LEFT", "Your partner left the game."],
+  lost: ["CONNECTION LOST", "The other phone could not be reached again."],
+  bluetooth: ["BLUETOOTH NEEDED", "Turn Bluetooth on and allow Nearby devices for Siegeweave, then try again."],
+  error: ["SOMETHING WENT WRONG", "The connection broke in a way it should not. Please try again."],
+};
+
+function notice(id, [title, message]) {
+  dialog(new Doc(`notice_${id}`, 800, 360), [
+    bold(title, 22, C.red),
+    vgap(10),
+    text(message, 13),
+    vgap(16),
+    button("OK", "ok", { width: 140, color: C.accent }),
+  ]);
+}
+
+/** Debug overlay for co-op: latency, how far ahead the partner's input is, stalls and desyncs. */
+function netStats() {
+  const d = new Doc("net_stats", LAYOUT.netWidth, LAYOUT.netHeight);
+  const line = (label, ...values) => row([text(label, 10, C.soft), ...values]);
+  const n = (name) => num(d.v(name), 11);
+  add(
+    d,
+    column(
+      [
+        line("PING ", n("rtt"), text(" ms   mean ", 10, C.soft), n("rttMean")),
+        line("WORST ", n("rttWorst"), text(" ms   n ", 10, C.soft), n("rttSamples")),
+        line("INPUT LEAD ", n("lead"), text(" ticks", 10, C.soft)),
+        line("STALLS ", n("stalls"), text("   ms ", 10, C.soft), n("stallMillis")),
+        line("DESYNCS ", n("desyncs"), text("   RESYNCS ", 10, C.soft), n("resyncs")),
+      ],
+      { modifiers: ["fillMaxSize", { clip: { type: "roundRect", radius: 8 } }, { background: C.bar }, { padding: 8 }] },
+    ),
+  );
+}
+
+function pause() {
+  const d = new Doc("pause", 800, 360);
+  dialog(d, [
+    bold("PAUSED", 26),
+    vgap(14),
+    row([
+      button("RESUME", "resume", { width: 150, color: C.accent }),
+      // Only the solo player or the co-op host can restart.
+      showWide(d.v("leader", 1), 160, 44, row([gap(10), button("RESTART", "retry", { width: 150 })])),
+    ]),
+    vgap(10),
+    row([button("SETTINGS", "settings", { width: 150 }), gap(10), button("QUIT", "quit", { width: 150, color: C.danger })]),
+  ]);
+}
+
+const RESULTS = {
+  won: ["RIVAL CORE DOWN", C.cyan],
+  lost: ["YOUR CORE IS GONE", C.red],
+  draw: ["BOTH CORES LOST", C.amber],
+};
+
+function results(id, [heading, color]) {
+  const d = new Doc(`results_${id}`, 800, 360);
+  const leader = d.v("leader", 1);
+  const line = (label, a, b) =>
+    row([text(label, 12, C.soft, { modifiers: [{ width: 130 }] }), { box: { modifiers: [{ width: 70 }], children: [num(d.v(a), 14, C.ally)] } }, num(d.v(b), 14, C.rival)]);
+  dialog(d, [
+    bold(heading, 28, color),
+    vgap(4),
+    row([num(d.v("minutes"), 14), text(":", 14), num(d.v("tens"), 14), num(d.v("ones"), 14)]),
+    vgap(10),
+    column([
+      line("Flux mined", "minedA", "minedB"),
+      line("Units launched", "launchedA", "launchedB"),
+      line("Units destroyed", "killsA", "killsB"),
+      line("Structures built", "builtA", "builtB"),
+      line("Ships lost", "shipsA", "shipsB"),
+    ]),
+    vgap(14),
+    showTall(`(1 - ${leader})`, 240, 22, text("The host picks what comes next.", 12, C.soft), "center"),
+    row([
+      showWide(leader, 130, 44, row([button("AGAIN", "retry", { width: 120 }), gap(10)])),
+      ...(id === "won"
+        ? [showWide(`${leader} * ${d.v("hasNext")}`, 160, 44, row([button("NEXT MISSION", "next", { width: 150, color: C.accent }), gap(10)]))]
+        : []),
+      button("QUIT", "quit", { width: 120 }),
+    ]),
+  ]);
+}
+
+/** Settings the app keeps. `id` is the key the host stores and the value of the `toggle` action. */
+const SETTINGS = [
+  { id: "fps", label: "Show frame rate" },
+  { id: "particles", label: "Particle effects" },
+  { id: "sound", label: "Sound effects" },
+  { id: "net", label: "Co-op network overlay" },
+];
+
+function settings() {
+  const d = new Doc("settings", 800, 360);
+  const rows = SETTINGS.flatMap((s) => {
+    const on = d.v(`set_${s.id}`);
+    return [
+      row(
+        [
+          text(s.label, 14),
+          stretch(),
+          button("", "toggle", {
+            value: s.id,
+            width: 72,
+            height: 36,
+            sub: row([showWide(on, 24, 18, bold("ON", 13, C.cyan)), showWide(`(1 - ${on})`, 30, 18, bold("OFF", 13, C.soft))]),
+          }),
+        ],
+        { modifiers: [{ width: 300 }] },
+      ),
+      vgap(8),
+    ];
+  });
+  dialog(d, [bold("SETTINGS", 26), vgap(14), ...rows, vgap(8), button("BACK", "back", { width: 140, color: C.accent })]);
+}
+
+// ---- Write, validate, compile --------------------------------------------------------------------------
+
+hud();
+for (const m of missions) palette(m);
+for (const s of structures) structureCard(s);
+for (const m of missions) army(m);
+for (const [id, label] of Object.entries(ACTIONS)) thumbButton(id, label, `ic_${id}`, id === "build" ? C.accent : "#FF2A6B5C");
+thumbButton("army", "LAUNCH", "ic_launch", C.accent, (d) => num(d.v("reserve"), 14, C.cyan));
+for (const [id, message] of Object.entries(HINTS)) hint(id, message);
+titleScene();
+title();
+missionSelect();
+for (const m of missions) briefing(m);
+lobbyCoop();
+connecting();
+for (const [id, words] of Object.entries(NOTICES)) notice(id, words);
+netStats();
+pause();
+for (const [id, look] of Object.entries(RESULTS)) results(id, look);
+settings();
+
+const rcDir = join(assetsDir, "rc");
+rmSync(jsonDir, { recursive: true, force: true });
+rmSync(rcDir, { recursive: true, force: true });
+mkdirSync(jsonDir, { recursive: true });
+mkdirSync(rcDir, { recursive: true });
+
+function compile(doc) {
+  const source = join(jsonDir, `${doc.name}.json`);
+  writeFileSync(source, `${JSON.stringify(doc.json, null, 2)}\n`);
+  return new Promise((resolve) => {
+    execFile(process.execPath, [rcTool, "compile", source, join(rcDir, `${doc.name}.rc`)], (error, stdout, stderr) => {
+      let report = null;
+      try {
+        report = JSON.parse(stdout);
+      } catch {
+        // Not a report; fall through to the raw output.
+      }
+      if (report?.valid === true && !error) return resolve(null);
+      const errors = report?.errors?.map((e) => `${e.code ?? ""} ${e.path ?? ""} ${e.message}`.trim());
+      resolve(`${doc.name}: ${errors?.join("; ") || stderr.trim() || stdout.trim() || error?.message}`);
+    });
+  });
+}
+
+const failures = [];
+const queue = [...docs];
+await Promise.all(
+  Array.from({ length: 8 }, async () => {
+    for (let doc = queue.shift(); doc; doc = queue.shift()) {
+      const failure = await compile(doc);
+      if (failure) failures.push(failure);
+    }
+  }),
+);
+if (failures.length) {
+  console.error(`RemoteCompose documents failed validation:\n  ${failures.sort().join("\n  ")}`);
+  process.exit(1);
+}
+
+writeFileSync(
+  join(rcDir, "index.json"),
+  `${JSON.stringify({ layout: LAYOUT, documents: docs.map((d) => d.name).sort(), settings: SETTINGS.map((s) => s.id) }, null, 2)}\n`,
+);
+console.log(`${docs.length} RemoteCompose documents compiled to ${rcDir}`);

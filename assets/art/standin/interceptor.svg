@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <g id="base">
+    <polygon points="28,8 100,8 120,28 120,100 100,120 28,120 8,100 8,28" fill="#5F6B76" stroke="#10151C" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="64" cy="64" r="45" fill="#343D47" stroke="#10151C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g id="turret">
+    <rect x="28" y="26" width="72" height="70" rx="10" fill="#D9DDE0" stroke="#10151C" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="28" y="84" width="72" height="14" rx="5" fill="#2F9BFF" stroke="#10151C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="28" y="60" width="72" height="7" rx="0" fill="#9AA5AE"/>
+    <circle cx="47" cy="43" r="12" fill="#343D47" stroke="#10151C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="47" cy="43" r="12" fill="#343D47" stroke="#10151C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="81" cy="43" r="12" fill="#343D47" stroke="#10151C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="81" cy="43" r="12" fill="#343D47" stroke="#10151C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="47" cy="43" r="6" fill="#F2C230"/>
+    <circle cx="81" cy="43" r="6" fill="#F2C230"/>
+    <circle cx="47" cy="72" r="8" fill="#343D47" stroke="#10151C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="81" cy="72" r="8" fill="#343D47" stroke="#10151C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    <polygon points="52,26 64,10 76,26" fill="#9AA5AE" stroke="#10151C" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+</svg>

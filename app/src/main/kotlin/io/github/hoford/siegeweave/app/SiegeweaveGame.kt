@@ -1,0 +1,668 @@
+package io.github.hoford.siegeweave.app
+
+import com.badlogic.gdx.Game
+import com.badlogic.gdx.Gdx
+import com.badlogic.gdx.Screen
+import io.github.hoford.siegeweave.ai.Commander
+import io.github.hoford.siegeweave.content.GameContent
+import io.github.hoford.siegeweave.net.CoopLink
+import io.github.hoford.siegeweave.net.LocalIdentity
+import io.github.hoford.siegeweave.net.LocalSession
+import io.github.hoford.siegeweave.net.Message
+import io.github.hoford.siegeweave.net.Protocol
+import io.github.hoford.siegeweave.net.Transport
+import io.github.hoford.siegeweave.render.BackdropScreen
+import io.github.hoford.siegeweave.render.CharacterStage
+import io.github.hoford.siegeweave.render.Insets
+import io.github.hoford.siegeweave.render.MatchRunner
+import io.github.hoford.siegeweave.render.MatchScreen
+import io.github.hoford.siegeweave.render.RenderAssets
+import io.github.hoford.siegeweave.render.SeatBot
+import io.github.hoford.siegeweave.render.SoundBoard
+import io.github.hoford.siegeweave.render.SpriteSheet
+import io.github.hoford.siegeweave.sim.ArmyLaunched
+import io.github.hoford.siegeweave.sim.CommandFeed
+import io.github.hoford.siegeweave.sim.CommandRejected
+import io.github.hoford.siegeweave.sim.CoresOverloaded
+import io.github.hoford.siegeweave.sim.MatchSetup
+import io.github.hoford.siegeweave.sim.OreLanded
+import io.github.hoford.siegeweave.sim.OreSurge
+import io.github.hoford.siegeweave.sim.OreTethered
+import io.github.hoford.siegeweave.sim.RivalProfile
+import io.github.hoford.siegeweave.sim.SimConfig
+import io.github.hoford.siegeweave.sim.Simulation
+import io.github.hoford.siegeweave.uirc.ContextAction
+import io.github.hoford.siegeweave.uirc.MatchAction
+import io.github.hoford.siegeweave.uirc.MatchActions
+import io.github.hoford.siegeweave.uirc.MatchUiInput
+import io.github.hoford.siegeweave.uirc.MatchVariables
+
+/** What to open on launch. The defaults give the title; the rest is for demos and performance runs. */
+data class LaunchOptions(
+    /** Mission to start at once, or 0 for the title. */
+    val mission: Int = 0,
+    val difficulty: String = "normal",
+    /** True to let a bot play the player's seat too. */
+    val autoplay: Boolean = false,
+    val speed: Int = 1,
+    /** "host" or "join" to go straight into two-phone play. */
+    val coop: String = "",
+    /** Above 0: link over TCP on this port instead of Bluetooth (debug builds). */
+    val tcpPort: Int = 0,
+    val tcpHost: String = "127.0.0.1",
+    /** Debug: open every mission, whatever has been won. */
+    val unlockAll: Boolean = false,
+)
+
+/** Everything needed to start one match. */
+data class MatchRequest(
+    /** Lets the UI tell this match's frames from an earlier match's. */
+    val id: Int,
+    val mission: Int,
+    val difficulty: String,
+    val autoplay: Boolean = false,
+    val speed: Int = 1,
+)
+
+/** One change of what the in-match documents show. Made on the render thread, read on the UI thread. */
+class MatchFrame(
+    val matchId: Int,
+    val names: List<String>,
+    val values: FloatArray,
+    val bottomDocument: String,
+    val context: ContextAction,
+    /** The results document once the match is over. */
+    val resultDocument: String?,
+    val won: Boolean,
+    /** Hint id, or "" for none. */
+    val hint: String,
+)
+
+/** One change in the state of two-phone play. Made on the render thread, read on the UI thread. */
+class CoopFrame(
+    val stage: CoopLink.Stage,
+    val host: Boolean,
+    /** False while the link is down. During a match that means "reconnecting". */
+    val linked: Boolean,
+    /** Why it ended, once [stage] is closed: a [Protocol] `BYE_` code or [SiegeweaveGame.CLOSED_LOST]. */
+    val closeReason: Int,
+    val mission: Int,
+    val difficulty: String,
+    val meReady: Boolean,
+    val partnerReady: Boolean,
+    val paused: Boolean,
+    /** The id of the co-op match on screen, matching [MatchFrame.matchId]; 0 outside a match. */
+    val matchId: Int,
+    /** Seconds left to get the link back before the match is given up. */
+    val reconnectSecs: Int,
+    /** Values for the network overlay, in the order of [SiegeweaveGame.NET_STATS]. */
+    val stats: FloatArray,
+) {
+    fun same(other: CoopFrame?): Boolean =
+        other != null && stage == other.stage && host == other.host && linked == other.linked &&
+            closeReason == other.closeReason && mission == other.mission && difficulty == other.difficulty &&
+            meReady == other.meReady && partnerReady == other.partnerReady && paused == other.paused &&
+            matchId == other.matchId && reconnectSecs == other.reconnectSecs && stats.contentEquals(other.stats)
+}
+
+/** Where the game sends what the RemoteCompose panels should show. Called on the render thread. */
+interface MatchFrameSink {
+    fun show(frame: MatchFrame)
+
+    fun coop(frame: CoopFrame)
+}
+
+/**
+ * The libGDX half of the app: the battlefield, the simulation clock and the bots. Everything the player reads
+ * or taps besides the map is a RemoteCompose panel owned by [GameUi]; the two talk only through the calls
+ * below (UI to game, on the render thread) and [MatchFrameSink] (game to UI).
+ *
+ * All methods must run on the render thread. [GameUi] posts them with `Gdx.app.postRunnable`.
+ */
+class SiegeweaveGame(
+    private val content: GameContent,
+    /** Screen edges the panels cover in a match, and beside the briefing. */
+    private val matchInsets: Insets,
+    private val previewInsets: Insets,
+    private val sprites: SpriteSheet,
+    private val sink: MatchFrameSink,
+    private val identity: LocalIdentity,
+    private val stage: CharacterStage,
+) : Game() {
+    private class Match(
+        val request: MatchRequest,
+        val runner: MatchRunner,
+        val screen: MatchScreen,
+        val variables: MatchVariables,
+        val input: MatchUiInput,
+        /** The seat played on this phone. */
+        val seat: Int,
+        /** True for a two-phone match. */
+        val coop: Boolean,
+    ) {
+        val sent = FloatArray(variables.values.size)
+        var first = true
+        var bottom = ""
+        var context = ContextAction.NONE
+        var result: String? = null
+        var hint = ""
+        var hintSeconds = 0f
+
+        /** Beginner's hints already given. */
+        val told = HashSet<String>()
+    }
+
+    private lateinit var assets: RenderAssets
+    private val sounds = SoundBoard()
+    private var match: Match? = null
+    private var showFps = false
+    private var particles = true
+
+    // Two-phone play. The link lives here so the protocol runs on the thread that steps the simulation.
+    private var coop: CoopLink? = null
+    private var coopAutoplay = false
+    private var coopMatchId = FIRST_COOP_MATCH_ID
+    private var coopSent: CoopFrame? = null
+    private var coopStage = CoopLink.Stage.WAITING
+    private var downSeconds = 0f
+    private var statsAge = 0f
+    private var stalls = 0
+    private var stallSeconds = 0f
+    private var wasStalled = false
+    private var endLogged = false
+    private val stats = FloatArray(NET_STATS.size)
+
+    override fun create() {
+        assets = RenderAssets(sprites)
+        setScreen(BackdropScreen())
+    }
+
+    /** Shows the plain backdrop for the full-screen menus. */
+    fun showBackdrop() {
+        if (coop?.stage == CoopLink.Stage.MATCH) return
+        endMatch()
+        show(BackdropScreen())
+    }
+
+    /** Shows mission [mission]'s map, idle, beside the briefing and lobby cards. */
+    fun preview(mission: Int) {
+        // A request from the lobby can arrive after the co-op match it preceded has started; the match stays.
+        if (coop?.stage == CoopLink.Stage.MATCH) return
+        endMatch()
+        val sim = simulation(mission, "normal", seed = 0, players = 1)
+        val runner = MatchRunner(sim, emptyList(), LocalSession())
+        val screen = MatchScreen(assets, runner, SimConfig.HOST_SEAT, previewInsets, preview = true)
+        screen.characters = stage
+        show(screen)
+    }
+
+    fun startMatch(request: MatchRequest) {
+        if (coop != null) return
+        val sim = simulation(request.mission, request.difficulty, System.nanoTime(), players = 1)
+        open(request, sim, SimConfig.HOST_SEAT, LocalSession(), coop = false)
+    }
+
+    private fun open(
+        request: MatchRequest,
+        sim: Simulation,
+        seat: Int,
+        feed: CommandFeed,
+        coop: Boolean,
+    ) {
+        endMatch()
+        val bots = ArrayList<SeatBot>()
+        if (request.autoplay) {
+            bots +=
+                Commander(seat, content.difficulty("normal"), STAND_IN).let { SeatBot(it::decide) }
+        }
+        // The rival thinks on one phone only: this one when playing alone, the host's in co-op. Its orders
+        // travel like any player's, so the other phone sees the same rival.
+        if (seat == SimConfig.HOST_SEAT) {
+            bots += Commander(SimConfig.RIVAL_SEAT, sim.setup.difficulty, sim.mission.rival).let { SeatBot(it::decide) }
+        }
+        val runner = MatchRunner(sim, bots, feed)
+        runner.speed = if (coop) 1 else request.speed.coerceIn(1, MAX_SPEED)
+        val screen = MatchScreen(assets, runner, seat, matchInsets)
+        // Two hands on one stick would only fight.
+        screen.pilot.enabled = !request.autoplay
+        screen.characters = stage
+        screen.particles = particles
+        val input = MatchUiInput(content.catalog.units.size)
+        input.hasNext = request.mission < content.missions.size
+        input.solo = !coop
+        input.leader = !coop || seat == SimConfig.HOST_SEAT
+        val started = Match(request, runner, screen, MatchVariables(sim, seat), input, seat, coop)
+        screen.onTick = { s ->
+            sounds.tick(s, seat)
+            announce(started, s)
+        }
+        match = started
+        show(screen)
+    }
+
+    /** Turns what just happened into hints: refusals, warnings, and a beginner's first steps. */
+    private fun announce(
+        m: Match,
+        sim: Simulation,
+    ) {
+        val screen = m.screen
+        val team = SimConfig.teamOf(m.seat)
+        for (e in sim.events) {
+            when (e) {
+                is CommandRejected -> {
+                    if (e.command.player == m.seat) screen.hint = e.reason.name.lowercase()
+                }
+
+                is ArmyLaunched -> {
+                    if (e.team != team) screen.hint = "incoming"
+                }
+
+                is OreSurge -> {
+                    screen.hint = "surge"
+                }
+
+                is CoresOverloaded -> {
+                    screen.hint = "overload"
+                }
+
+                is OreLanded -> {
+                    if (m.request.mission == 1 && m.told.add("ore")) screen.hint = "first_ore"
+                }
+
+                is OreTethered -> {
+                    if (m.request.mission == 1 && e.seat == m.seat &&
+                        m.told.add("tow")
+                    ) {
+                        screen.hint = "first_tow"
+                    }
+                }
+
+                else -> {}
+            }
+        }
+        if (m.request.mission == 1 && sim.reserveTotal(team) >= FIRST_RESERVE && m.told.add("reserve")) {
+            screen.hint = "first_reserve"
+        }
+    }
+
+    /** A tap on an in-match document; see [MatchActions]. */
+    fun matchAction(
+        name: String,
+        value: String?,
+    ) {
+        val m = match ?: return
+        val screen = m.screen
+        val input = m.input
+        refreshInput(m)
+        when (val action = MatchActions.resolve(name, value, m.runner.sim, m.seat, input)) {
+            is MatchAction.Submit -> {
+                screen.hint = ""
+                screen.submit(action.command)
+                if (action.deselect) {
+                    screen.deselect()
+                    input.armyOpen = false
+                }
+            }
+
+            is MatchAction.Hint -> {
+                screen.hint = action.id
+            }
+
+            is MatchAction.Place -> {
+                val on = screen.buildType != action.type
+                screen.buildType = if (on) action.type else -1
+                screen.hint = if (on && m.told.add("build")) "build_mode" else ""
+            }
+
+            MatchAction.BuildHere -> {
+                screen.buildHere()
+            }
+
+            MatchAction.ToggleArmy -> {
+                input.armyOpen = !input.armyOpen
+                screen.deselect()
+                screen.buildType = -1
+            }
+
+            is MatchAction.ToggleUnit -> {
+                input.takes[action.unit] = !input.takes[action.unit]
+            }
+
+            MatchAction.Deselect -> {
+                screen.deselect()
+            }
+
+            MatchAction.None -> {}
+        }
+    }
+
+    /** Pauses or resumes. In co-op the pause is shared: either player can set or clear it. */
+    fun setPaused(paused: Boolean) {
+        val m = match ?: return
+        if (m.coop) coop?.setPaused(paused) else m.screen.paused = paused
+    }
+
+    /** Steps the game speed through 1x, 2x and 4x. Solo only: in co-op both phones keep the same pace. */
+    fun cycleSpeed() {
+        val m = match ?: return
+        if (m.coop) return
+        val runner = m.runner
+        runner.speed = if (runner.speed >= FASTEST_BUTTON_SPEED) 1 else runner.speed * 2
+    }
+
+    fun applySettings(
+        showFps: Boolean,
+        particles: Boolean,
+        sound: Boolean,
+    ) {
+        sounds.on = sound
+        this.showFps = showFps
+        this.particles = particles
+        match?.screen?.particles = particles
+    }
+
+    override fun render() {
+        // The link first, so input that has arrived is in before the simulation steps.
+        serviceCoop(Gdx.graphics.deltaTime)
+        super.render()
+        match?.let { pushFrame(it, Gdx.graphics.deltaTime) }
+    }
+
+    // ---- Two-phone play -----------------------------------------------------------------------------------
+
+    /** Starts hosting or joining. The UI finds the other phone and hands its link to [attachTransport]. */
+    fun startCoop(
+        host: Boolean,
+        autoplay: Boolean,
+    ) {
+        leaveCoop()
+        coop = CoopLink(host, identity, log = ::log)
+        coopAutoplay = autoplay
+        coopSent = null
+        coopStage = CoopLink.Stage.WAITING
+        downSeconds = 0f
+        log("co-op ${if (host) "host" else "join"} started")
+    }
+
+    /** A link to the other phone, new or re-made after a drop. */
+    fun attachTransport(link: Transport) {
+        val current = coop
+        if (current == null || current.stage == CoopLink.Stage.CLOSED) link.close() else current.attach(link)
+    }
+
+    /** This phone's lobby choices. The joiner's mission and difficulty follow the host's. */
+    fun setLobby(
+        mission: Int,
+        difficulty: String,
+        ready: Boolean,
+    ) {
+        val link = coop ?: return
+        link.setLobby(
+            if (link.host) Message.Lobby(mission, difficulty, ready) else link.localLobby.copy(ready = ready),
+        )
+    }
+
+    /** Host: ends the match on both phones and returns them to the lobby. */
+    fun coopToLobby() {
+        val link = coop ?: return
+        if (!link.host || link.stage != CoopLink.Stage.MATCH) return
+        link.leaveMatch()
+        preview(link.localLobby.mission)
+    }
+
+    /** Leaves two-phone play, telling the other phone. */
+    fun leaveCoop() {
+        val link = coop ?: return
+        link.close()
+        coop = null
+        if (match?.coop == true) endMatch()
+    }
+
+    private fun serviceCoop(delta: Float) {
+        val link = coop ?: return
+        link.service()
+        if (link.stage != coopStage) {
+            log(
+                "co-op stage ${link.stage}" +
+                    if (link.stage ==
+                        CoopLink.Stage.LOBBY
+                    ) {
+                        " with ${link.remoteName}"
+                    } else {
+                        ""
+                    },
+            )
+            coopStage = link.stage
+        }
+        var closeReason = link.closeReason
+        when (link.stage) {
+            CoopLink.Stage.LOBBY -> {
+                // The host took both phones back to the lobby.
+                if (match?.coop == true) preview(link.localLobby.mission)
+                if (link.host && link.bothReady && link.localLobby.mission in 1..content.missions.size) {
+                    beginCoopMatch(link, link.start(System.nanoTime()))
+                }
+            }
+
+            CoopLink.Stage.MATCH -> {
+                link.takeStart()?.let { beginCoopMatch(link, it) }
+                runCoopMatch(link, delta)
+                if (!link.linked && downSeconds > RECONNECT_SECONDS) {
+                    log("co-op link not restored in ${RECONNECT_SECONDS.toInt()} s; giving up")
+                    link.close()
+                    closeReason = CLOSED_LOST
+                }
+            }
+
+            else -> {}
+        }
+        statsAge += delta
+        if (statsAge >= STATS_SECONDS || link.stage == CoopLink.Stage.CLOSED) {
+            statsAge = 0f
+            readStats(link)
+        }
+        val m = match?.takeIf { it.coop }
+        val frame =
+            CoopFrame(
+                link.stage,
+                link.host,
+                link.linked,
+                closeReason,
+                link.localLobby.mission,
+                link.localLobby.difficulty,
+                link.localLobby.ready,
+                link.remoteLobby?.ready == true,
+                link.paused,
+                m?.request?.id ?: 0,
+                (RECONNECT_SECONDS - downSeconds).toInt().coerceAtLeast(0),
+                stats.copyOf(),
+            )
+        if (!frame.same(coopSent)) {
+            coopSent = frame
+            sink.coop(frame)
+        }
+        if (link.stage == CoopLink.Stage.CLOSED) {
+            log("co-op closed, reason $closeReason")
+            coop = null
+            if (match?.coop == true) endMatch()
+        }
+    }
+
+    private fun beginCoopMatch(
+        link: CoopLink,
+        start: Message.Start,
+    ) {
+        val session = link.session ?: return
+        val sim =
+            try {
+                simulation(start.mission, start.difficulty, start.seed, players = 2)
+            } catch (e: RuntimeException) {
+                log("cannot start the match the host sent: ${e.message}")
+                link.close(Protocol.BYE_ERROR)
+                return
+            }
+        val seat = link.seat
+        val request = MatchRequest(++coopMatchId, start.mission, start.difficulty, coopAutoplay)
+        open(request, sim, seat, session, coop = true)
+        match?.screen?.onMark = { x, y -> link.mark(x, y) }
+        downSeconds = 0f
+        stalls = 0
+        stallSeconds = 0f
+        wasStalled = false
+        endLogged = false
+        log(
+            "co-op match: mission ${start.mission} ${start.difficulty}, seat $seat" +
+                if (start.resume) " (rejoined)" else "",
+        )
+    }
+
+    private fun runCoopMatch(
+        link: CoopLink,
+        delta: Float,
+    ) {
+        val m = match?.takeIf { it.coop } ?: return
+        val session = link.session ?: return
+        val sim = m.runner.sim
+        if (link.resumeWanted) link.resumeJoiner(sim)
+        if (session.service(sim)) m.screen.stateReplaced()
+        while (true) {
+            val mark = link.takeMark() ?: break
+            m.screen.mark(mark.x, mark.y, 1 - m.seat)
+        }
+        m.screen.paused = link.paused
+        downSeconds = if (link.linked || sim.finished) 0f else downSeconds + delta
+
+        // Count the waits for the other phone's input that the player could notice.
+        val stalled = m.runner.stalledSeconds > 0f && link.linked && !link.paused
+        if (stalled) stallSeconds += delta
+        if (stalled && !wasStalled) stalls++
+        wasStalled = stalled
+        val waiting = m.runner.stalledSeconds > STALL_HINT_SECONDS
+        if (waiting && m.screen.hint.isEmpty()) m.screen.hint = STALL
+        if (!waiting && m.screen.hint == STALL) m.screen.hint = ""
+
+        if (sim.finished && !endLogged) {
+            endLogged = true
+            log(
+                "co-op match over: ${sim.outcome} at tick ${sim.tick}, hash %016x, desyncs ${session.desyncs}, ".format(
+                    sim.stateHash(),
+                ) +
+                    "resyncs ${session.resyncs}, stalls $stalls (${(stallSeconds * 1000).toInt()} ms), " +
+                    "round trip mean ${link.rttMeanMillis} ms, worst ${link.rttWorstMillis} ms over ${link.rttSamples} pings",
+            )
+        }
+    }
+
+    private fun readStats(link: CoopLink) {
+        val session = link.session
+        val m = match?.takeIf { it.coop }
+        stats[0] = link.rttMillis.toFloat()
+        stats[1] = link.rttMeanMillis.toFloat()
+        stats[2] = link.rttWorstMillis.toFloat()
+        stats[3] = link.rttSamples.toFloat()
+        stats[4] = if (session != null && m != null) session.lead(m.runner.sim.tick).toFloat() else 0f
+        stats[5] = stalls.toFloat()
+        stats[6] = (stallSeconds * 1000).toInt().toFloat()
+        stats[7] = (session?.desyncs ?: 0).toFloat()
+        stats[8] = (session?.resyncs ?: 0).toFloat()
+    }
+
+    private fun log(message: String) = Gdx.app.log(TAG, message)
+
+    private fun refreshInput(m: Match) {
+        val input = m.input
+        input.buildType = m.screen.buildType
+        input.selected = m.screen.selected
+        input.speed = m.runner.speed
+        input.fps = Gdx.graphics.framesPerSecond
+        input.showFps = showFps
+    }
+
+    /** Reads the match into the document variables and tells the UI, but only when something changed. */
+    private fun pushFrame(
+        m: Match,
+        delta: Float,
+    ) {
+        val screen = m.screen
+        if (screen.hint.isEmpty() || screen.hint != m.hint || screen.hint == STALL) {
+            m.hintSeconds = 0f
+        } else {
+            m.hintSeconds += delta
+            if (m.hintSeconds > HINT_SECONDS) screen.hint = ""
+        }
+        refreshInput(m)
+        val v = m.variables
+        v.read(m.input)
+        val changed =
+            m.first || v.bottomDocument != m.bottom || v.context != m.context || v.resultDocument != m.result ||
+                screen.hint != m.hint || !v.values.contentEquals(m.sent)
+        if (!changed) return
+        m.first = false
+        m.bottom = v.bottomDocument
+        m.context = v.context
+        m.result = v.resultDocument
+        m.hint = screen.hint
+        v.values.copyInto(m.sent)
+        sink.show(
+            MatchFrame(
+                m.request.id,
+                v.names,
+                v.values.copyOf(),
+                v.bottomDocument,
+                v.context,
+                v.resultDocument,
+                v.won,
+                screen.hint,
+            ),
+        )
+    }
+
+    private fun simulation(
+        mission: Int,
+        difficulty: String,
+        seed: Long,
+        players: Int,
+    ): Simulation =
+        Simulation(
+            MatchSetup(content.catalog, content.mission(mission), content.difficulty(difficulty), seed, players),
+        )
+
+    private fun endMatch() {
+        match = null
+    }
+
+    private fun show(next: Screen) {
+        val old = screen
+        setScreen(next)
+        old?.dispose()
+    }
+
+    override fun dispose() {
+        screen?.dispose()
+        assets.dispose()
+        sounds.dispose()
+    }
+
+    companion object {
+        /** [CoopFrame.closeReason] when the link dropped and did not come back in time. */
+        const val CLOSED_LOST: Int = 100
+
+        /** The network overlay's variables, in the order of [CoopFrame.stats]. */
+        val NET_STATS: List<String> =
+            listOf("rtt", "rttMean", "rttWorst", "rttSamples", "lead", "stalls", "stallMillis", "desyncs", "resyncs")
+
+        private const val TAG = "Siegeweave"
+        private const val FIRST_COOP_MATCH_ID = 1_000_000
+        private const val RECONNECT_SECONDS = 60f
+        private const val STATS_SECONDS = 0.5f
+        private const val STALL_HINT_SECONDS = 0.7f
+        private const val STALL = "stall"
+        private const val FIRST_RESERVE = 8
+
+        /** How a bot in a player's seat plays. */
+        private val STAND_IN = RivalProfile("Stand-in", 1000, 1000, 1000)
+        const val MAX_SPEED = 8
+        const val FASTEST_BUTTON_SPEED = 4
+        const val HINT_SECONDS = 3f
+    }
+}
