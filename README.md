@@ -1,9 +1,12 @@
-# Siegeweave
+# Siegeweave Forge
 
-> **Forge playtest** · [Screenshots, build instructions and test notes](FORGE.md)
->
-> This branch refreshes the presentation of the Android game. Build `:app:assembleForge` to install
-> **Siegeweave Forge** alongside Siegeweave with independent saves. The original rules and campaign are intact.
+**[Download the Android APK (4.9 MB)](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-1/Siegeweave-Forge.apk)** · [Watch the 20-second comparison](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-1/Before-and-after.mp4) · [Gameplay at normal speed](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-1/Real-Time.mp4)
+
+This visual fork of [hoford’s Siegeweave](https://github.com/hoford/siegeweave) keeps the original gameplay and animated artwork.
+Open the APK on Android 8 or newer, then choose **Siegeweave Forge → Play Solo → First Outpost** in landscape.
+This development-signed playtest installs alongside the original with separate progress.
+
+[Release and checksum](https://github.com/Jason-Hoford/siegeweave/releases/tag/forge-v0.0.1-1) · [Screenshots, build instructions and test notes](FORGE.md)
 
 ![Forge running First Outpost on Android](docs/forge/outpost.webp)
 

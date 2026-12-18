@@ -92,6 +92,8 @@ These are samples from the game's five-second log, including screen capture over
 
 This pass preceded the launcher icon and ring batching changes. The recordings show real matches in the Android app. Differences in the outcome are expected because the seeds and match conditions differ. The 2× results cannot establish a performance improvement.
 
+In a separate check, the desktop simulator ran the same 84 scenarios on the original revision and Forge. All outcomes and final state hashes matched across seven missions, three difficulties, two seeds and one- and two-player bot configurations.
+
 ### Open checks
 
-Test both Bluetooth roles on actual devices, confirm the menu fits with display cutouts and large system font settings, and profile a long game on a lower-end phone. The test build is locally signed and has not been published.
+Test both Bluetooth roles on actual devices, confirm the menu fits with display cutouts and large system font settings, and profile a long game on a lower-end phone. The playtest is signed locally with a development key.
