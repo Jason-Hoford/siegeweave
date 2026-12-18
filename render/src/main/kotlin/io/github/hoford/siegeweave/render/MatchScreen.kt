@@ -169,7 +169,7 @@ class MatchScreen(
                 insets.top + 12f * dp + sim.map.height * scale,
             )
         }
-        world.draw(runner, camera, effects, overlay, delta)
+        world.draw(runner, camera, effects, overlay, delta, particles)
         drawMarks(delta)
         if (!preview) {
             world.miniMap(width - 8f * dp, height - insets.top - 6f * dp, scale, camera)
@@ -447,11 +447,22 @@ class MatchScreen(
             val bx = if (i >= 0) downX[i] else width * 0.13f
             val by = height - if (i >= 0) downY[i] else height * 0.74f
             val r = STICK_DP * dp
-            assets.tint(0x10151C, if (i >= 0) 0.35f else 0.2f)
+            val held = i >= 0
+            assets.tint(0x04132A, if (held) 0.52f else 0.3f)
             assets.disc(bx, by, r)
-            assets.tint(0xD9DDE0, if (i >= 0) 0.6f else 0.3f)
-            assets.circle(bx, by, r, 2f * dp)
-            assets.disc(bx + pilot.stickX * r, by - pilot.stickY * r, r * 0.42f)
+            assets.tint(0x7ADFFF, if (held) 0.76f else 0.36f)
+            assets.circle(bx, by, r, 1.5f * dp)
+            for (sign in -1..1 step 2) {
+                assets.rect(bx + sign * r * 0.88f - 3 * dp, by - dp, 6 * dp, 2 * dp)
+                assets.rect(bx - dp, by + sign * r * 0.88f - 3 * dp, 2 * dp, 6 * dp)
+            }
+            val knobX = bx + pilot.stickX * r
+            val knobY = by - pilot.stickY * r
+            assets.tint(0x449BEE, if (held) 0.67f else 0.32f)
+            assets.disc(knobX, knobY, r * 0.41f)
+            assets.tint(0xDAF6FF, if (held) 0.87f else 0.53f)
+            assets.circle(knobX, knobY, r * 0.41f, 1.5f * dp)
+            assets.disc(knobX, knobY, r * 0.075f)
         }
     }
 

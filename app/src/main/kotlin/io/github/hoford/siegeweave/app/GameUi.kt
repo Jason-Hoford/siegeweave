@@ -2,11 +2,13 @@ package io.github.hoford.siegeweave.app
 
 import android.app.Activity
 import android.content.SharedPreferences
+import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.ImageView
 import com.badlogic.gdx.Gdx
 import io.github.hoford.siegeweave.content.GameContent
 import io.github.hoford.siegeweave.net.CoopLink
@@ -79,13 +81,21 @@ class GameUi(
             layout.hintHeight,
             Gravity.TOP or Gravity.CENTER_HORIZONTAL,
             top = layout.topBar + 8,
+            // Leave a clear corner for the 120 dp minimap even on a 16:9 phone.
+            end = (134 - (activity.resources.configuration.screenWidthDp - layout.hintWidth) / 2).coerceIn(0, 68),
         )
     private val net =
         panel(layout.netWidth, layout.netHeight, Gravity.TOP or Gravity.START, top = layout.topBar + 8, start = 8)
     private val side = panel(layout.sideCard, MATCH, Gravity.START)
 
-    /** The scene behind the title. */
-    private val scene = panel(MATCH, MATCH, Gravity.TOP)
+    /** Decorative artwork only. Menus, buttons and their actions stay in RemoteCompose. */
+    private val scene =
+        ImageView(activity).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            visibility = View.GONE
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            root.addView(this, FrameLayout.LayoutParams(MATCH, MATCH))
+        }
     private val full = panel(MATCH, MATCH, Gravity.TOP)
 
     /** The game. Set once, before [start]. */
@@ -504,9 +514,26 @@ class GameUi(
             docs.show(hud, "hud")
             docs.show(launch, "army")
         }
-        val atTitle = screen == Screen.TITLE
-        visible(scene, atTitle)
-        if (atTitle) docs.show(scene, "title_scene")
+        val artwork =
+            when (screen) {
+                Screen.TITLE -> R.drawable.forge_horizon
+                Screen.MISSIONS -> R.drawable.forge_valley
+                else -> 0
+            }
+        visible(scene, artwork != 0)
+        if (scene.tag != artwork) {
+            scene.setImageResource(artwork)
+            scene.foreground =
+                if (screen == Screen.TITLE && activity.resources.configuration.screenWidthDp < 760) {
+                    GradientDrawable(
+                        GradientDrawable.Orientation.LEFT_RIGHT,
+                        intArrayOf(0x44051225, 0x99051225.toInt(), 0x00051225, 0x00051225),
+                    )
+                } else {
+                    null
+                }
+            scene.tag = artwork
+        }
 
         val frame = coop
         val showNet = inMatch && coopActive && setting("net")

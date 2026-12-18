@@ -1,5 +1,12 @@
 # Siegeweave
 
+> **Forge playtest** · [Screenshots, build instructions and test notes](FORGE.md)
+>
+> This branch refreshes the presentation of the Android game. Build `:app:assembleForge` to install
+> **Siegeweave Forge** alongside Siegeweave with independent saves. The original rules and campaign are intact.
+
+![Forge running First Outpost on Android](docs/forge/outpost.webp)
+
 A swarm-and-maze strategy game for Android, for one or two players, in the spirit of *Comet Crash*. Fly a ship, tow
 minerals to refineries, build towers that bend the enemy's road, let fabricators fill a reserve, then launch the
 swarm at the rival's core. Play alone against the rival, or with a friend on a second phone sharing one base.

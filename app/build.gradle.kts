@@ -29,6 +29,15 @@ android {
     }
 
     buildTypes {
+        // A locally signed playtest. Keep the original installation and campaign saves separate.
+        create("forge") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".forge"
+            versionNameSuffix = "-forge.1"
+            signingConfig = signingConfigs.getByName("debug")
+            isDebuggable = false
+            matchingFallbacks += "debug"
+        }
         release {
             // R8 strips the unused parts of the libraries, which are most of the code in the APK.
             isMinifyEnabled = true

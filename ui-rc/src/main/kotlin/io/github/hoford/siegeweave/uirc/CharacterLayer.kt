@@ -2,8 +2,13 @@ package io.github.hoford.siegeweave.uirc
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import android.view.Choreographer
 import android.view.MotionEvent
+import android.view.View
 import android.widget.FrameLayout
 import androidx.compose.remote.player.view.RemoteComposePlayer
 import io.github.hoford.siegeweave.render.CharacterStage
@@ -27,6 +32,7 @@ class CharacterLayer(
     private class Actor(
         val doc: Int,
         val player: RemoteComposePlayer,
+        val light: EngineLight?,
     ) {
         var id = 0
         var seen = 0
@@ -105,12 +111,19 @@ class CharacterLayer(
                 val player = RemoteComposePlayer(context)
                 player.setDocument(documents[doc])
                 addView(player, LayoutParams(BASE_PIXELS, BASE_PIXELS))
-                Actor(doc, player)
+                val light =
+                    if (doc == CharacterStage.SHIP) {
+                        EngineLight(context).also { addView(it, LayoutParams(BASE_PIXELS * 2, BASE_PIXELS * 2)) }
+                    } else {
+                        null
+                    }
+                Actor(doc, player, light)
             }
         actor.id = id
         actor.health = health
         actor.hit = 0f
         actor.player.visibility = VISIBLE
+        actor.light?.visibility = VISIBLE
         active += actor
         byId[id] = actor
         return actor
@@ -119,6 +132,7 @@ class CharacterLayer(
     private fun leave(actor: Actor) {
         byId.remove(actor.id)
         actor.player.visibility = INVISIBLE
+        actor.light?.visibility = INVISIBLE
         pools[actor.doc] += actor
     }
 
@@ -154,6 +168,13 @@ class CharacterLayer(
         actor.health = f.health[i]
         actor.hit = (actor.hit - dt / HIT_SECONDS).coerceAtLeast(0f)
         actor.thrust += (f.thrust[i] - actor.thrust) * minOf(1f, dt * 8f)
+        actor.light?.apply {
+            translationX = f.x[i] - BASE_PIXELS
+            translationY = f.y[i] - BASE_PIXELS
+            scaleX = scale
+            scaleY = scale
+            update(f.heading[i], actor.thrust, f.team[i])
+        }
         // A mineral only glimmers, so it can tick over a few times a second and spare the phone the redraws.
         val ship = actor.doc == CharacterStage.SHIP
         val core = actor.doc == CharacterStage.CORE
@@ -186,6 +207,57 @@ class CharacterLayer(
         actor.sent[variable] = value
         actor.player.setLocalFloat(VARIABLES[variable], value)
         return true
+    }
+
+    /** Share the ship's UI frame. A separate GL light would lag the ship when the surfaces present out of sync. */
+    private class EngineLight(
+        context: Context,
+    ) : View(context) {
+        private val shadow = pool(0x000718)
+        private val lights = arrayOf(pool(0x4DFFEA), pool(0xFF9E43))
+        private var heading = 0f
+        private var team = 0
+        private var power = 0
+
+        init {
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            shadow.alpha = 190
+        }
+
+        private fun pool(rgb: Int) =
+            Paint().apply {
+                shader = RadialGradient(0f, 0f, 1f, rgb or -0x1000000, rgb, Shader.TileMode.CLAMP)
+            }
+
+        fun update(
+            direction: Float,
+            thrust: Float,
+            side: Int,
+        ) {
+            val intensity = (thrust * 165).toInt().coerceIn(0, 165)
+            if (heading == direction && team == side && power == intensity) return
+            heading = direction
+            team = side
+            power = intensity
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val size = BASE_PIXELS.toFloat()
+            canvas.translate(size, size)
+            canvas.scale(size, size)
+            canvas.save()
+            canvas.translate(0.1f, 0.2f)
+            canvas.scale(0.61f, 0.56f)
+            canvas.drawCircle(0f, 0f, 1f, shadow)
+            canvas.restore()
+            if (power == 0) return
+            canvas.rotate(heading)
+            canvas.translate(0f, 0.43f)
+            canvas.scale(0.39f, 0.46f)
+            lights[team].alpha = power
+            canvas.drawCircle(0f, 0f, 1f, lights[team])
+        }
     }
 
     private companion object {

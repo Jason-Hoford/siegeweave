@@ -6,7 +6,7 @@ import kotlin.math.floor
 import kotlin.math.sqrt
 
 /**
- * The ground of a map, generated instead of drawn: frosted basalt with a faint building grid, slate cliffs,
+ * The ground of a map, generated instead of drawn: mission-specific decks and stone, a construction grid,
  * worn roadway round the cores and chasms that drop away into the dark.
  *
  * The picture is made by a fragment shader ([FRAGMENT]), which the graphics chip runs once per match into a
@@ -113,12 +113,12 @@ float noise(vec2 p) {
 float fbm(vec2 p) {
     float sum = 0.0;
     float weight = 0.5;
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 3; i++) {
         sum += noise(p) * weight;
         weight *= 0.5;
         p = p * 2.03 + 17.0;
     }
-    return sum / 0.9375 - 0.5;
+    return sum / 0.875 - 0.5;
 }
 
 // Slabs of slate: x is a shade for the slab this point is on, y how close the nearest crack is.
@@ -144,50 +144,115 @@ vec2 slabs(vec2 p) {
     return vec2(shade, second - near);
 }
 
+// A palette for each pair of outposts. Values are in display space.
+void palette(out vec3 floorTint, out vec3 high, out vec3 basalt, out vec3 trim) {
+    if (u_seed < 1.5) {
+        floorTint = vec3(0.19, 0.215, 0.255);
+        high = vec3(0.45, 0.32, 0.235);
+        basalt = vec3(0.52, 0.31, 0.22);
+        trim = vec3(1.0, 0.69, 0.23);
+    } else if (u_seed == 2.0 || u_seed == 4.0) {
+        floorTint = u_seed == 2.0 ? vec3(0.11, 0.25, 0.22) : vec3(0.22, 0.29, 0.18);
+        high = vec3(0.43, 0.52, 0.23);
+        basalt = vec3(0.58, 0.54, 0.40);
+        trim = vec3(0.91, 0.86, 0.5);
+    } else if (u_seed == 3.0 || u_seed == 5.0) {
+        floorTint = u_seed == 3.0 ? vec3(0.19, 0.28, 0.39) : vec3(0.14, 0.33, 0.37);
+        high = vec3(0.42, 0.63, 0.68);
+        basalt = vec3(0.55, 0.72, 0.78);
+        trim = vec3(0.52, 0.96, 1.0);
+    } else {
+        floorTint = u_seed == 6.0 ? vec3(0.11, 0.15, 0.265) : vec3(0.13, 0.11, 0.235);
+        high = vec3(0.34, 0.22, 0.54);
+        basalt = vec3(0.34, 0.27, 0.49);
+        trim = vec3(0.87, 0.42, 1.0);
+    }
+}
+
+float band(float value, float center, float width) {
+    return 1.0 - smoothstep(width, width + 0.022, abs(value - center));
+}
+
 void main() {
     vec2 p = v_texCoords * u_tiles;
-    float broad = fbm(p * 0.16);
+    vec3 base, high, stone, trim;
+    palette(base, high, stone, trim);
+    float broad = noise(p * 0.23) - 0.5;
     float mottle = fbm(p * 1.3 + 50.0);
-    float fine = fbm(p * 6.0 + 120.0);
+    float fine = noise(p * 11.0 + 120.0) - 0.5;
     float grain = hash(gl_FragCoord.xy) - 0.5;
     vec3 d = (texture2D(u_texture, v_texCoords).rgb * 2.0 - 1.0) * 1.5;
     float wobble = mottle * 0.22 + fine * 0.06;
     float rock = d.r + wobble;
-    float road = d.g + mottle * 0.12;
+    float road = d.g + mottle * 0.04;
     float chasm = d.b + wobble * 0.6;
+    float patina = smoothstep(0.02, 0.48, broad * 0.7 + mottle + fine * 0.2);
+    vec3 color = mix(base, high, patina * 0.53);
+    color *= 1.0 + broad * 0.24 + mottle * 0.2 + fine * 0.11 + grain * 0.075;
 
-    // Frozen basalt, with frost gathered in broad drifts.
-    vec3 color = vec3(0.098, 0.15, 0.185) * (1.0 + broad * 0.5 + mottle * 0.25 + fine * 0.2 + grain * 0.07);
-    float frost = smoothstep(0.06, 0.34, broad + mottle * 0.5 + fine * 0.3);
-    color = mix(color, vec3(0.2, 0.285, 0.33), frost * 0.45);
+    // Recessed seams. Studs are in the corners so that the middle of a tile stays quiet.
+    vec2 cell = fract(p);
+    vec2 c = abs(cell - 0.5);
+    float edge = max(c.x, c.y);
+    float wear = hash(floor(p));
+    float diagonal = step(0.5, fract((p.x + p.y) * 3.0));
+    if (u_seed < 1.5) {
+        color *= 0.89 + 0.18 * wear;
+        color *= 1.0 - 0.45 * smoothstep(0.46, 0.5, edge);
+        color += 0.062 * band(min(cell.x, cell.y), 0.049, 0.004);
+        color -= 0.11 * (1.0 - smoothstep(0.018, 0.048, length(c - 0.395)));
+        if (wear > 0.90 && c.x < 0.24 && c.y < 0.14) {
+            color *= 0.64 + 0.34 * step(0.5, fract(cell.x * 13.0));
+        }
+        float lip = band(d.r, 0.087, 0.079);
+        color = mix(color, mix(vec3(0.08, 0.07, 0.06), trim, diagonal), lip * (0.73 + grain * 0.27));
+    } else {
+        color += vec3(0.055, 0.079, 0.094) * smoothstep(0.465, 0.495, edge);
+        color += 0.09 * smoothstep(0.423, 0.47, min(c.x, c.y));
+        if (u_seed == 2.0 || u_seed == 4.0) {
+            float moss = smoothstep(0.24, 0.33, mottle + fine * 0.36 + grain * 0.19);
+            color += moss * vec3(0.125, 0.105, 0.025);
+        }
+    }
 
-    // The building grid: a thin line round every tile.
-    vec2 cell = abs(fract(p) - 0.5);
-    float line = smoothstep(0.475, 0.495, max(cell.x, cell.y));
-    color += vec3(0.05, 0.075, 0.09) * line;
+    // Landing pads: raised rim, small inset lights and four armoured panels.
+    vec3 pad = mix(vec3(0.35, 0.425, 0.50), base, 0.16);
+    pad *= 0.96 + 0.1 * wear + fine * 0.10 + grain * 0.075;
+    pad *= 1.0 - 0.42 * smoothstep(0.455, 0.49, edge);
+    pad *= 1.0 - 0.58 * band(road, -0.10, 0.067);
+    pad += trim * band(road, -0.10, 0.014) * step(0.34, min(c.x, c.y));
+    color = mix(color, pad, 1.0 - smoothstep(-0.035, 0.01, road));
+    color *= 1.0 - 0.48 * band(road, 0.005, 0.021);
 
-    // Worn roadway.
-    float onRoad = 1.0 - smoothstep(-0.02, 0.05, road);
-    vec3 paved = vec3(0.4, 0.48, 0.5) * (0.8 + broad * 0.15 + mottle * 0.15 + fine * 0.16 + grain * 0.05);
-    color = mix(color, paved, onRoad);
-    color *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, 0.09, abs(road)));
+    // Sample towards the key light for a short cast shadow. All relief is baked once.
+    float occluder = texture2D(u_texture, v_texCoords - vec2(0.18, 0.29) / u_tiles).r;
+    color *= 0.67 + 0.33 * smoothstep(0.45, 0.57, occluder);
+    color *= 0.65 + 0.35 * smoothstep(0.0, 0.35, rock);
+    if (rock < 0.035) {
+        vec2 q = (p + vec2(mottle * 0.11, fine * 0.038)) * vec2(1.17, 1.54) + 5.0;
+        vec2 slab = slabs(q);
+        vec2 bevel = slabs(q - vec2(0.045, 0.070));
+        float sun = clamp((slab.y - bevel.y) * 7.5, -1.0, 1.0);
+        float face = smoothstep(0.01, 0.115, slab.y);
+        float side = smoothstep(0.51, 0.64, occluder);
+        vec3 cliff = stone * (0.74 + slab.x * 0.43 + fine * 0.22 + grain * 0.12);
+        cliff *= 0.44 + 0.56 * face;
+        cliff += stone * sun * (0.12 + 0.27 * (1.0 - face));
+        cliff *= 0.63 + 0.37 * side;
+        cliff += trim * band(rock, -0.047, 0.015) * (0.10 + 0.26 * side);
+        if (u_seed >= 6.0) {
+            float vein = (1.0 - smoothstep(0.0, 0.085, slab.y)) * smoothstep(-0.08, 0.23, mottle + broad);
+            cliff += trim * (vein * 0.66 + band(rock, -0.075, 0.044) * 0.22);
+        }
+        color = mix(color, cliff, 1.0 - smoothstep(-0.018, 0.025, rock));
+    }
 
-    // A shadow at the foot of the cliffs, then the slate itself with a lit rim.
-    color *= 1.0 - 0.5 * (1.0 - smoothstep(0.0, 0.4, rock));
-    float onRock = 1.0 - smoothstep(-0.03, 0.03, rock);
-    vec2 slab = slabs(p * 1.35 + 5.0);
-    float rim = (1.0 - smoothstep(0.03, 0.22, -rock)) * onRock;
-    vec3 slate = vec3(0.17, 0.245, 0.285) * (0.75 + slab.x * 0.5 + fine * 0.25 + grain * 0.05);
-    slate *= 0.62 + 0.38 * smoothstep(0.02, 0.12, slab.y);
-    slate += vec3(0.16, 0.21, 0.235) * rim * 0.75;
-    color = mix(color, slate, onRock);
-
-    // A chasm: a bright broken lip, then nothing.
-    float lip = 1.0 - smoothstep(0.0, 0.12, abs(chasm));
-    float depth = 1.0 - smoothstep(-0.04, 0.02, chasm);
-    vec3 deep = vec3(0.02, 0.035, 0.055) + vec3(0.02, 0.08, 0.085) * smoothstep(-0.2, 0.4, fbm(p * 0.7 + 9.0));
-    color = mix(color, deep, depth);
-    color += vec3(0.13, 0.18, 0.2) * lip;
+    if (chasm < 0.3) {
+        vec3 deep = vec3(0.018, 0.025, 0.065) + trim * (0.065 + mottle * 0.10);
+        deep += trim * (0.15 + 0.14 * fine) * smoothstep(-0.62, 0.0, chasm);
+        color = mix(color, deep, 1.0 - smoothstep(-0.04, 0.02, chasm));
+        color += trim * (0.5 * band(chasm, 0.013, 0.023) + 0.12 * band(chasm, 0.0, 0.12));
+    }
     gl_FragColor = vec4(color, 1.0);
 }
 """
