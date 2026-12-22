@@ -1,12 +1,24 @@
 # Siegeweave Forge
 
-**[Download the Android APK (4.9 MB)](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-1/Siegeweave-Forge.apk)** · [Watch the 20-second comparison](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-1/Before-and-after.mp4) · [Gameplay at normal speed](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-1/Real-Time.mp4)
+**[Download the Android APK (4.9 MB)](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-2/Siegeweave-Forge.apk)** · [Watch the 20-second comparison](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-1/Before-and-after.mp4) · [Gameplay at normal speed](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-1/Real-Time.mp4)
+
+## Play together · build 2
+
+Install the same APK on both phones. Choose **Host Game** on one and **Join Game** on the other. Start with **Wi-Fi** on the same trusted home network. Tap the room with the matching number, compare the six digits and accept on the host. If the list is empty, enter the address shown on the host, including the port.
+
+**No router?** Choose **Bluetooth** on both. Allow nearby devices, let the host be visible and select the host’s phone. The host can renew visibility without leaving the waiting screen.
+
+[Two-phone checklist and troubleshooting](docs/COOP-PLAYTEST.md) · [What changed and how we tested it](docs/COOP-TESTS.md)
+
+<img src="docs/coop/connection.png" width="560" alt="Android connection choices for local Wi-Fi or nearby Bluetooth">
+
+## Install and play solo
 
 This visual fork of [hoford’s Siegeweave](https://github.com/hoford/siegeweave) keeps the original gameplay and animated artwork.
 Open the APK on Android 8 or newer, then choose **Siegeweave Forge → Play Solo → First Outpost** in landscape.
 This development-signed playtest installs alongside the original with separate progress.
 
-[Release and checksum](https://github.com/Jason-Hoford/siegeweave/releases/tag/forge-v0.0.1-1) · [Screenshots, build instructions and test notes](FORGE.md)
+[Release and checksum](https://github.com/Jason-Hoford/siegeweave/releases/tag/forge-v0.0.1-2) · [Screenshots, build instructions and test notes](FORGE.md)
 
 ![Forge running First Outpost on Android](docs/forge/outpost.webp)
 
