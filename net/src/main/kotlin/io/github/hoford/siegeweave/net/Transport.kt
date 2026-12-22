@@ -10,6 +10,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * A reliable, ordered link to the other phone that carries whole frames. Nothing here blocks: [send] queues
@@ -18,6 +19,7 @@ import java.util.concurrent.LinkedBlockingQueue
 interface Transport {
     /** False once the link has failed or been closed. Frames already received can still be polled. */
     val open: Boolean
+    val pending: Int get() = 0
 
     fun send(frame: ByteArray)
 
@@ -38,8 +40,10 @@ class StreamTransport(
     /** Closes the underlying socket. Called once. */
     private val closeStreams: () -> Unit,
 ) : Transport {
-    private val incoming = ConcurrentLinkedQueue<ByteArray>()
-    private val outgoing = LinkedBlockingQueue<ByteArray>()
+    private val incoming = LinkedBlockingQueue<ByteArray>(QUEUE_LIMIT)
+    private val bufferedBytes = AtomicInteger()
+    override val pending: Int get() = outgoing.size
+    private val outgoing = LinkedBlockingQueue<ByteArray>(QUEUE_LIMIT)
 
     @Volatile
     override var open: Boolean = true
@@ -52,9 +56,10 @@ class StreamTransport(
                 while (open) {
                     val length = data.readInt()
                     if (length < 0 || length > MAX_FRAME) throw IOException("bad frame length $length")
+                    if (bufferedBytes.addAndGet(length) > 4 * MAX_FRAME) throw IOException("inbound data limit")
                     val frame = ByteArray(length)
                     data.readFully(frame)
-                    incoming += frame
+                    if (!incoming.offer(frame)) throw IOException("inbound queue full")
                 }
             } catch (_: IOException) {
                 // The link is gone; fall through to close.
@@ -90,17 +95,21 @@ class StreamTransport(
     }
 
     override fun send(frame: ByteArray) {
-        if (open) outgoing += frame
+        if (open && !outgoing.offer(frame)) close()
     }
 
-    override fun poll(): ByteArray? = incoming.poll()
+    override fun poll(): ByteArray? {
+        val frame = incoming.poll() ?: return null
+        bufferedBytes.addAndGet(-frame.size)
+        return frame
+    }
 
     override fun close() {
         synchronized(this) {
             if (!open) return
             open = false
         }
-        outgoing += STOP
+        outgoing.offer(STOP)
         try {
             closeStreams()
         } catch (_: IOException) {
@@ -111,6 +120,7 @@ class StreamTransport(
     companion object {
         /** Largest frame accepted. A snapshot of a busy level is a few kilobytes. */
         const val MAX_FRAME: Int = 1 shl 20
+        private const val QUEUE_LIMIT = 256
         private val STOP = ByteArray(0)
     }
 }
@@ -133,7 +143,7 @@ object Tcp {
         return wrap(socket, "tcp-join")
     }
 
-    private fun wrap(
+    fun wrap(
         socket: Socket,
         name: String,
     ): Transport {

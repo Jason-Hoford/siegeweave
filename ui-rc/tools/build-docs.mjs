@@ -74,7 +74,7 @@ const LAYOUT = {
   hintWidth: 440,
   hintHeight: 34,
   netWidth: 180,
-  netHeight: 92,
+  netHeight: 142,
 };
 
 // ---- Building blocks -----------------------------------------------------------------------------------
@@ -268,7 +268,12 @@ function hud() {
         gap(8),
         picture("ic_flux", 17),
         gap(5),
-        num(d.v("flux"), 19, C.cyan),
+        {
+          text: {
+            ...num(d.v("flux"), 17, C.cyan).text,
+            modifiers: [{ width: 53 }],
+          },
+        },
         gap(12),
         rule(1, 20, "#FF32485D"),
         gap(12),
@@ -522,7 +527,7 @@ function title() {
       button("JOIN GAME", "join", { glyph: "join", width: 135, height: 42, size: 12 }),
     ]),
     vgap(7),
-    text("Two phones  /  Bluetooth co-op", 11, C.soft),
+    text("Two phones  /  Wi-Fi or Bluetooth", 11, C.soft),
     vgap(10),
     button("SETTINGS", "settings", { glyph: "settings", width: 278, height: 36, size: 12, color: "#B518304B" }),
   ], {
@@ -722,7 +727,7 @@ function connecting() {
     bold("HOSTING A GAME", 24),
     vgap(10),
     text("Waiting for your partner to tap Join game on their phone.", 13),
-    text("Keep the two phones close together.", 12, C.soft),
+    text("Choose the same connection on both phones.", 12, C.soft),
     vgap(16),
     button("CANCEL", "leave", { width: 140 }),
   ]);
@@ -731,7 +736,7 @@ function connecting() {
     bold("LOOKING FOR A HOST", 24),
     vgap(10),
     text("Ask your partner to tap Host game on their phone.", 13),
-    row([text("Phones tried: ", 12, C.soft), num(join.v("tried"), 12, C.soft)]),
+    row([text("Connection attempts: ", 12, C.soft), num(join.v("tried"), 12, C.soft)]),
     vgap(16),
     button("CANCEL", "leave", { width: 140 }),
   ]);
@@ -777,6 +782,9 @@ function netStats() {
       [
         line("PING ", n("rtt"), text(" ms   mean ", 10, C.soft), n("rttMean")),
         line("WORST ", n("rttWorst"), text(" ms   n ", 10, C.soft), n("rttSamples")),
+        line("TX ", n("txRate"), text(" msg/s   ", 10, C.soft), n("txBytes"), text(" B/s", 10, C.soft)),
+        line("RX ", n("rxRate"), text(" msg/s   ", 10, C.soft), n("rxBytes"), text(" B/s", 10, C.soft)),
+        line("QUEUE ", n("queue"), text("   DELAY ", 10, C.soft), n("window"), text(" ticks", 10, C.soft)),
         line("INPUT LEAD ", n("lead"), text(" ticks", 10, C.soft)),
         line("STALLS ", n("stalls"), text("   ms ", 10, C.soft), n("stallMillis")),
         line("DESYNCS ", n("desyncs"), text("   RESYNCS ", 10, C.soft), n("resyncs")),

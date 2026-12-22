@@ -214,6 +214,42 @@ class CoopTest {
     }
 
     @Test
+    fun unacknowledgedInputSurvivesTwoDropsOnTheSameTick() {
+        val (host, joiner) = linked()
+        host.playing = false
+        joiner.playing = false
+        lobbyTogether(host, joiner)
+        repeat(10) {
+            host.frame()
+            joiner.frame()
+        }
+        val tick = joiner.sim!!.tick
+        val due = joiner.link.session!!.submit(tick, Move(1, Move.MAX, 0))
+        assertEquals(1, joiner.frame())
+        repeat(2) {
+            // Drop before the host polls this input, including its first resend.
+            host.link.dropTransport()
+            val (a, b) = PipeTransport.pair()
+            host.link.attach(a)
+            joiner.link.attach(b)
+            repeat(3) { assertEquals(0, joiner.frame()) }
+            host.frame()
+            joiner.frame()
+        }
+        repeat(12) {
+            if (host.sim!!.tick <= due) host.frame()
+            if (joiner.sim!!.tick <= due) joiner.frame()
+        }
+        assertEquals(due + 1, host.sim!!.tick)
+        assertEquals(due + 1, joiner.sim!!.tick)
+        assertTrue(host.sim!!.ships[1].dx != 0)
+        assertTrue(joiner.sim!!.ships[1].dx != 0)
+        assertEquals(host.sim!!.stateHash(), joiner.sim!!.stateHash())
+        assertEquals(2, joiner.link.session!!.resyncs)
+        assertEquals(0, host.link.session!!.desyncs)
+    }
+
+    @Test
     fun aDesyncIsRepairedByASnapshotFromTheHost() {
         val (host, joiner) = linked()
         lobbyTogether(host, joiner, mission = 2)
@@ -250,6 +286,23 @@ class CoopTest {
     }
 
     @Test
+    fun differentNetworkWindowsKeepCommandsInOrderWhenLatencyChanges() {
+        val (host, joiner) = linked()
+        lobbyTogether(host, joiner)
+        repeat(1000) { frame ->
+            if (frame % 25 == 0) {
+                host.link.session!!.observeRoundTrip(if (frame < 350) 360 else 40)
+                joiner.link.session!!.observeRoundTrip(if (frame in 250..500) 300 else 50)
+            }
+            host.frame()
+            joiner.frame()
+        }
+        assertEquals(0, host.link.session!!.desyncs)
+        assertEquals(0, joiner.link.session!!.desyncs)
+        finishTogether(host, joiner)
+    }
+
+    @Test
     fun aJoinerThatLostTheLinkComesBackWithASnapshot() {
         val (host, joiner) = linked()
         lobbyTogether(host, joiner, mission = 2)
@@ -272,6 +325,10 @@ class CoopTest {
         val (a, b) = PipeTransport.pair()
         host.link.attach(a)
         joiner.link.attach(b)
+        // HELLO can arrive several frames before the host sends the resume snapshot.
+        val frozen = checkNotNull(joiner.sim).tick
+        repeat(6) { joiner.frame() }
+        assertEquals(frozen, checkNotNull(joiner.sim).tick)
         val sameSim = joiner.sim
         repeat(10) {
             host.frame()

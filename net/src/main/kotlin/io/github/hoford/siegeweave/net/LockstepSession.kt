@@ -8,7 +8,7 @@ import io.github.hoford.siegeweave.sim.Simulation
 /**
  * One phone's side of deterministic lockstep. Both phones run the same simulation and exchange only commands.
  *
- * - A command made on tick T applies on tick T + [SimConfig.COMMAND_DELAY_TICKS] on both phones.
+ * - Both phones apply a command on its announced tick. Slow links can reserve up to three extra ticks.
  * - After every step a phone tells the other what it has for the next apply tick: its commands ([Message.Cmd])
  *   or nothing ([Message.TickDone]). A phone steps tick X only once the other's word on X has arrived, so
  *   it can run at most the delay ahead and waits ("stalls") beyond that.
@@ -34,6 +34,11 @@ class LockstepSession(
     private val ownLog = ArrayList<TimedCommand>()
 
     /** Last apply tick this phone has announced, and the last one heard from the other phone. */
+    private val timing = InputWindow()
+    val delayTicks: Int get() = timing.ticks
+
+    internal fun observeRoundTrip(millis: Int) = timing.sample(millis)
+
     private var sentThrough = SimConfig.COMMAND_DELAY_TICKS - 1
     private var remoteThrough = SimConfig.COMMAND_DELAY_TICKS - 1
 
@@ -75,10 +80,11 @@ class LockstepSession(
         command: Command,
     ): Int {
         queued += command
-        return maxOf(tick + SimConfig.COMMAND_DELAY_TICKS, sentThrough + 1)
+        return maxOf(tick + delayTicks, sentThrough + 1)
     }
 
-    override fun ready(tick: Int): Boolean = linkUp && !awaitingSnapshot && arrived == null && remoteThrough >= tick
+    override fun ready(tick: Int): Boolean =
+        linkUp && !freshSnapshot && !awaitingSnapshot && arrived == null && remoteThrough >= tick
 
     override fun take(tick: Int): List<Command> {
         if (pending[0].isEmpty() && pending[1].isEmpty()) return emptyList()
@@ -99,7 +105,9 @@ class LockstepSession(
 
     override fun stepped(sim: Simulation) {
         val tick = sim.tick
-        announce(tick - 1 + SimConfig.COMMAND_DELAY_TICKS)
+        // Never retract a promised tick. Shrink on an empty input frame only.
+        val target = tick - 1 + delayTicks
+        announce(if (queued.isEmpty()) target else maxOf(target, sentThrough + 1))
         if (tick % HASH_EVERY == 0) {
             val hash = sim.stateHash()
             ownHashes.put(tick, hash)
@@ -253,10 +261,22 @@ class LockstepSession(
         for (entry in snapshot.schedule) pending[sideOf(entry.command)] += entry
         remoteThrough = snapshot.hostThrough
         if (freshSnapshot) {
-            // A new link: whatever this side sent that the host does not list was lost.
+            // During the handshake wait for the host’s receipt point. Restore each unacknowledged
+            // announcement exactly once, including empty ticks, before accepting new input.
+            val previous = sentThrough
             freshSnapshot = false
             sentThrough = snapshot.joinerThrough
-            ownLog.clear()
+            ownLog.removeAll { it.applyTick <= sentThrough }
+            while (sentThrough < previous) {
+                val tick = ++sentThrough
+                val entries = ownLog.filter { it.applyTick == tick }
+                pending[seat].addAll(entries)
+                if (entries.isEmpty()) {
+                    send(Message.TickDone(tick))
+                } else {
+                    send(Message.Cmd(tick, entries.map { it.command }))
+                }
+            }
         } else {
             // Same link: announcements still in flight will reach the host, so keep them here too.
             for (entry in ownLog) if (entry.applyTick > snapshot.joinerThrough) pending[seat] += entry

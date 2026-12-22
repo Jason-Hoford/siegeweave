@@ -48,7 +48,7 @@ class CoopLink(
     private var transport: Transport? = null
 
     /** True while there is a working link. During a match, false means "reconnecting". */
-    val linked: Boolean get() = transport?.open == true
+    val linked: Boolean get() = helloDone && transport?.open == true
 
     var remoteName: String = ""
         private set
@@ -94,13 +94,41 @@ class CoopLink(
     private var pingOpen = false
     private var lastPingAt = 0L
     private var lastHeardAt = 0L
+    private var attachedAt = 0L
+    private var lastReport = nanoTime()
+    private var sent = 0
+    private var received = 0
+    private var sentBytes = 0L
+    private var receivedBytes = 0L
+    private var peakQueue = 0
+    private var lastReportedSamples = 0
+
+    /** Last full sampling window. Byte counts include the four-byte application frame prefix. */
+    var txRate = 0
+        private set
+    var rxRate = 0
+        private set
+    var txBytesPerSecond = 0
+        private set
+    var rxBytesPerSecond = 0
+        private set
+    var queuePeak = 0
+        private set
 
     // ---- Link ---------------------------------------------------------------------------------------------
 
     /** Starts (or, mid-match, restarts) the conversation over a fresh [link]. */
     fun attach(link: Transport) {
-        transport?.close()
+        if (stage == Stage.CLOSED || transport?.open == true) {
+            link.close()
+            return
+        }
+        session?.linkUp = false
+        if (!host) session?.freshSnapshot = true
         transport = link
+        attachedAt = nanoTime()
+        // Ignore time spent in Android permission prompts and the room chooser.
+        if (stage == Stage.WAITING) lastReport = attachedAt
         pingOpen = false
         lastHeardAt = nanoTime()
         lastPingAt = lastHeardAt
@@ -112,7 +140,13 @@ class CoopLink(
     private var helloDone = false
 
     private fun send(message: Message) {
-        transport?.send(Protocol.encode(message))
+        if (!helloDone && message !is Message.Hello && message !is Message.Bye) return
+        val wire = transport?.takeIf { it.open } ?: return
+        val frame = Protocol.encode(message)
+        wire.send(frame)
+        sent++
+        sentBytes += frame.size + 4
+        peakQueue = maxOf(peakQueue, wire.pending)
     }
 
     /** Leaves for good, telling the other phone why. */
@@ -140,9 +174,12 @@ class CoopLink(
     fun service() {
         val link = transport ?: return
         val now = nanoTime()
-        while (stage != Stage.CLOSED) {
+        var remaining = 128
+        while (stage != Stage.CLOSED && remaining-- > 0) {
             val frame = link.poll() ?: break
             lastHeardAt = now
+            received++
+            receivedBytes += frame.size + 4
             val message =
                 try {
                     Protocol.decode(frame)
@@ -158,6 +195,10 @@ class CoopLink(
             close(Protocol.BYE_ERROR)
             return
         }
+        if (link.open && !helloDone && now - attachedAt >= SILENCE_NANOS) {
+            log("co-op handshake timed out")
+            link.close()
+        }
         if (link.open && helloDone) {
             if (now - lastPingAt >= PING_EVERY_NANOS) {
                 lastPingAt = now
@@ -172,7 +213,26 @@ class CoopLink(
                 link.close()
             }
         }
-        session?.linkUp = link.open && helloDone
+        session?.linkUp = linked && !resumeWanted
+        if (now - lastReport >= PING_EVERY_NANOS) {
+            val elapsed = (now - lastReport) / 1_000_000
+            val sample = if (rttSamples > lastReportedSamples) rttMillis else -1
+            log(
+                "LinkStats ms=$elapsed tx=$sent rx=$received txBytes=$sentBytes rxBytes=$receivedBytes rtt=$sample queue=$peakQueue",
+            )
+            txRate = ((sent * 1000L + elapsed / 2) / elapsed).toInt()
+            rxRate = ((received * 1000L + elapsed / 2) / elapsed).toInt()
+            txBytesPerSecond = (sentBytes * 1000L / elapsed).toInt()
+            rxBytesPerSecond = (receivedBytes * 1000L / elapsed).toInt()
+            queuePeak = peakQueue
+            lastReportedSamples = rttSamples
+            lastReport = now
+            sent = 0
+            received = 0
+            sentBytes = 0
+            receivedBytes = 0
+            peakQueue = 0
+        }
         if (!link.open && stage != Stage.MATCH) {
             // Before a match there is nothing to come back to.
             if (stage == Stage.HANDSHAKE || stage == Stage.LOBBY) finish(Protocol.BYE_LEFT)
@@ -215,6 +275,7 @@ class CoopLink(
                     rttMillis = ((now - pingSentAt) / 1_000_000).toInt()
                     rttSumMillis += rttMillis
                     rttSamples++
+                    session?.observeRoundTrip(rttMillis)
                     if (rttMillis > rttWorstMillis) rttWorstMillis = rttMillis
                 }
             }
@@ -248,14 +309,15 @@ class CoopLink(
                 else -> -1
             }
         if (mismatch >= 0) {
-            log("refusing ${other.playerName}: mismatch code $mismatch")
+            log("refusing peer: mismatch code $mismatch")
             close(mismatch)
             return
         }
+        log("co-op handshake ms=${(lastHeardAt - attachedAt) / 1_000_000}")
         helloDone = true
         remoteName = other.playerName
         when (stage) {
-            Stage.HANDSHAKE -> {
+            Stage.HANDSHAKE, Stage.LOBBY -> {
                 stage = Stage.LOBBY
                 send(localLobby)
             }
@@ -321,6 +383,7 @@ class CoopLink(
         send(current.copy(resume = true))
         send(running.snapshot(sim))
         send(Message.Pause(paused))
+        running.linkUp = linked
     }
 
     /** Back to the lobby after a match, with nobody ready. The host's call brings the joiner along. */

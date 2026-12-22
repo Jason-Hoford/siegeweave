@@ -113,6 +113,7 @@ class MatchScreen(
     private var logSeconds = 0f
     private var logFrames = 0
     private var logWorst = 0f
+    private val pacing = FrameWindow()
 
     init {
         runner.beforeTick = { pilot.update(it) }
@@ -129,6 +130,9 @@ class MatchScreen(
         world.stage?.clear()
         Gdx.input.inputProcessor = null
     }
+
+    /** The preview and live board may use the exact same immutable map. */
+    fun reuseTerrain(previous: MatchScreen) = world.reuseTerrain(previous.world)
 
     override fun dispose() = world.dispose()
 
@@ -177,7 +181,7 @@ class MatchScreen(
         }
         batch.setColor(1f, 1f, 1f, 1f)
         batch.end()
-        if (!preview) logFrameRate(delta)
+        if (!preview && !paused && !sim.finished) logFrameRate(delta)
     }
 
     // ---- Camera -------------------------------------------------------------------------------------------
@@ -587,6 +591,7 @@ class MatchScreen(
     }
 
     private fun logFrameRate(delta: Float) {
+        pacing.add(delta)
         logSeconds += delta
         logFrames++
         logWorst = maxOf(logWorst, delta)
@@ -608,6 +613,7 @@ class MatchScreen(
         logSeconds = 0f
         logFrames = 0
         logWorst = 0f
+        Gdx.app.log("Pacing", pacing.report())
     }
 
     companion object {

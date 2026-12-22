@@ -754,6 +754,18 @@ class WorldRenderer(
         return region
     }
 
+    /** Move the existing GPU image from the outgoing screen. Never share disposal responsibility. */
+    internal fun reuseTerrain(previous: WorldRenderer) {
+        if (previous.map !== map || previous.sim.mission.number != sim.mission.number || terrain != null) return
+        val image = previous.terrain ?: return
+        val region = previous.terrainRegion ?: return
+        previous.terrain = null
+        previous.terrainRegion = null
+        terrain = image
+        terrainRegion = region
+        Gdx.app.log("Siegeweave", "Reused terrain for map ${sim.mission.number}")
+    }
+
     /** Frees the ground picture; it is made again when next needed. */
     fun dispose() {
         terrain?.dispose()

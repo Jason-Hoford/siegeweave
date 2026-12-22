@@ -49,7 +49,14 @@ class MainActivity : AndroidApplication() {
                 autoplay = intent.getBooleanExtra("autoplay", false),
                 speed = intent.getIntExtra("speed", 1),
                 coop = intent.getStringExtra("coop").orEmpty(),
-                tcpPort = intent.getIntExtra("tcp", 0),
+                tcpPort =
+                    if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE !=
+                        0
+                    ) {
+                        intent.getIntExtra("tcp", 0)
+                    } else {
+                        0
+                    },
                 tcpHost = intent.getStringExtra("tcpHost") ?: "127.0.0.1",
             )
         val content = ContentLoader.load()
@@ -111,15 +118,15 @@ class MainActivity : AndroidApplication() {
     // ---- Getting Bluetooth ready --------------------------------------------------------------------------
 
     private var bluetoothHost = false
-    private var bluetoothThen: ((Boolean) -> Unit)? = null
+    private var bluetoothThen: ((Int) -> Unit)? = null
 
     /**
      * Asks for what Bluetooth play needs, one system dialog at a time: the permissions, Bluetooth switched on
-     * and, for the host, 120 seconds of being discoverable. Calls [then] with false if any is refused.
+     * and, for the host, 120 seconds of being discoverable. Returns visibility seconds, zero for paired-only, or a negative error code.
      */
     private fun withBluetooth(
         host: Boolean,
-        then: (Boolean) -> Unit,
+        then: (Int) -> Unit,
     ) {
         bluetoothHost = host
         bluetoothThen = then
@@ -138,11 +145,10 @@ class MainActivity : AndroidApplication() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             listOf(
                 Manifest.permission.BLUETOOTH_CONNECT,
-                Manifest.permission.BLUETOOTH_SCAN,
-                Manifest.permission.BLUETOOTH_ADVERTISE,
+                if (bluetoothHost) Manifest.permission.BLUETOOTH_ADVERTISE else Manifest.permission.BLUETOOTH_SCAN,
             )
         } else {
-            listOf(Manifest.permission.ACCESS_FINE_LOCATION)
+            if (bluetoothHost) emptyList() else listOf(Manifest.permission.ACCESS_FINE_LOCATION)
         }
 
     override fun onRequestPermissionsResult(
@@ -153,7 +159,7 @@ class MainActivity : AndroidApplication() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != REQUEST_PERMISSIONS) return
         val granted = grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }
-        if (granted) switchBluetoothOn() else bluetoothReady(false)
+        if (granted) switchBluetoothOn() else bluetoothReady(-1)
     }
 
     // The permissions were checked in withBluetooth, which is the only way here.
@@ -162,8 +168,8 @@ class MainActivity : AndroidApplication() {
     private fun switchBluetoothOn() {
         val adapter = getSystemService(BluetoothManager::class.java)?.adapter
         when {
-            adapter == null -> bluetoothReady(false)
-            !adapter.isEnabled -> startActivityForResult(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), REQUEST_ENABLE)
+            adapter == null -> bluetoothReady(-3)
+            !adapter.isEnabled -> requestRadio(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), REQUEST_ENABLE)
             else -> becomeDiscoverable()
         }
     }
@@ -172,12 +178,26 @@ class MainActivity : AndroidApplication() {
     @Suppress("DEPRECATION")
     private fun becomeDiscoverable() {
         if (!bluetoothHost) {
-            bluetoothReady(true)
+            bluetoothReady(0)
             return
         }
         val ask = Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE)
         ask.putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, DISCOVERABLE_SECONDS)
-        startActivityForResult(ask, REQUEST_DISCOVERABLE)
+        requestRadio(ask, REQUEST_DISCOVERABLE)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun requestRadio(
+        intent: Intent,
+        request: Int,
+    ) {
+        try {
+            startActivityForResult(intent, request)
+        } catch (_: android.content.ActivityNotFoundException) {
+            bluetoothReady(if (request == REQUEST_DISCOVERABLE) 0 else -3)
+        } catch (_: SecurityException) {
+            bluetoothReady(-1)
+        }
     }
 
     @Deprecated("Deprecated in Activity; see switchBluetoothOn")
@@ -189,14 +209,14 @@ class MainActivity : AndroidApplication() {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
         when (requestCode) {
-            REQUEST_ENABLE -> if (resultCode == RESULT_OK) becomeDiscoverable() else bluetoothReady(false)
+            REQUEST_ENABLE -> if (resultCode == RESULT_OK) becomeDiscoverable() else bluetoothReady(-2)
 
             // A host that refuses to be discoverable can still be found by phones it has paired with before.
-            REQUEST_DISCOVERABLE -> bluetoothReady(true)
+            REQUEST_DISCOVERABLE -> bluetoothReady(resultCode.coerceAtLeast(0))
         }
     }
 
-    private fun bluetoothReady(ok: Boolean) {
+    private fun bluetoothReady(ok: Int) {
         val then = bluetoothThen
         bluetoothThen = null
         then?.invoke(ok)

@@ -39,7 +39,7 @@ class GameUi(
     private val docs: RcDocuments,
     private val prefs: SharedPreferences,
     /** Gets Bluetooth ready (permissions, switched on, discoverable for a host), then reports whether it is. */
-    private val withBluetooth: (host: Boolean, then: (Boolean) -> Unit) -> Unit,
+    private val withBluetooth: (host: Boolean, then: (Int) -> Unit) -> Unit,
 ) : MatchFrameSink {
     private enum class Screen { TITLE, MISSIONS, BRIEFING, MATCH, COOP_CONNECT, COOP_LOBBY }
 
@@ -114,13 +114,30 @@ class GameUi(
     private var progress = loadProgress(unlockAll = false)
 
     // Two-phone play.
-    private val connector =
+    private val connector: CoopConnector =
         CoopConnector(
             activity.applicationContext,
-            onTransport = { link -> game { attachTransport(link) } },
-            onTried = { count -> main.post { tried = count } },
-            onFailed = { main.post { endCoop("bluetooth") } },
+            onTransport = { link ->
+                verifyingConnection()
+                game { attachTransport(link) }
+            },
+            onTried = ::retryConnection,
+            onFailed = ::connectionFailed,
+            onDeclined = ::connectionDeclined,
         )
+    private val connections: ConnectionPanel = ConnectionPanel(activity, connector, withBluetooth) { endCoop() }
+
+    private fun retryConnection(count: Int) {
+        tried = count
+        connections.retry(count)
+    }
+
+    private fun verifyingConnection() = connections.verifying()
+
+    private fun connectionDeclined() = connections.declined()
+
+    private fun connectionFailed() = connections.failed()
+
     private var coopActive = false
     private var coopHost = false
     private var coop: CoopFrame? = null
@@ -222,23 +239,7 @@ class GameUi(
         if (tcpPort > 0) {
             if (host) connector.host(tcpPort) else connector.join(tcpPort, tcpHost)
         } else {
-            withBluetooth(host) { ok ->
-                when {
-                    !coopActive -> {}
-
-                    !ok -> {
-                        endCoop("bluetooth")
-                    }
-
-                    host -> {
-                        connector.host(0)
-                    }
-
-                    else -> {
-                        connector.join(0, "")
-                    }
-                }
-            }
+            connections.open(host)
         }
     }
 
@@ -248,6 +249,7 @@ class GameUi(
         coopActive = false
         coop = null
         autoplay = false
+        connections.close()
         connector.stop()
         game { leaveCoop() }
         notice = why
@@ -282,6 +284,7 @@ class GameUi(
 
             CoopLink.Stage.LOBBY -> {
                 if (screen != Screen.COOP_LOBBY) {
+                    connections.close(connected = true)
                     screen = Screen.COOP_LOBBY
                     clearMatch()
                     previewed = 0
@@ -353,6 +356,7 @@ class GameUi(
 
     /** Stops looking for the other phone when the activity goes away. */
     fun onHostDestroy() {
+        connections.close()
         connector.stop()
     }
 
