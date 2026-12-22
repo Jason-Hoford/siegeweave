@@ -431,6 +431,8 @@ class SiegeweaveGame(
     private fun serviceCoop(delta: Float) {
         val link = coop ?: return
         link.service()
+        // HELLO can arrive a frame before the host's map. Avoid painting the default map in between.
+        if (!link.host && link.stage == CoopLink.Stage.LOBBY && link.remoteLobby == null) return
         if (link.stage != coopStage) {
             log("co-op stage ${link.stage}")
             coopStage = link.stage

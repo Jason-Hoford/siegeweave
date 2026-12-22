@@ -231,9 +231,13 @@ class GameUi(
         screen = Screen.COOP_CONNECT
         clearMatch()
         val auto = autoplay
+        val selectedMap = mission
+        val selectedDifficulty = difficulty
         game {
             showBackdrop()
             startCoop(host, auto)
+            // Seed the very first lobby message before a guest connects.
+            if (host) setLobby(selectedMap, selectedDifficulty, false)
         }
         refresh()
         if (tcpPort > 0) {
