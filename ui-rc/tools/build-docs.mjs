@@ -40,21 +40,21 @@ const missions = readdirSync(join(contentDir, "missions"))
 // ---- Look ----------------------------------------------------------------------------------------------
 
 const C = {
-  bar: "#E6131A22",
-  card: "#F51A232D",
-  scrim: "#B0060A0F",
-  menu: "#FF141C24",
-  button: "#FF2E3A45",
-  accent: "#FF1B5FA8",
-  danger: "#FF8C3A22",
-  dim: "#B0101418",
-  text: "#FFF4F7F9",
-  soft: "#FF9AA5AE",
-  amber: "#FFF2C230",
-  red: "#FFFF8A1F",
-  cyan: "#FF5CF2C2",
-  ally: "#FF2F9BFF",
-  rival: "#FFFF8A1F",
+  bar: "#F2081526",
+  card: "#FA102239",
+  scrim: "#B0030A17",
+  menu: "#56071526",
+  button: "#FF1C3652",
+  accent: "#FF1165C3",
+  danger: "#FF9A3D24",
+  dim: "#74071221",
+  text: "#FFF4FAFF",
+  soft: "#FFB0C5DC",
+  amber: "#FFFFBC66",
+  red: "#FFFF9348",
+  cyan: "#FF55FFDA",
+  ally: "#FF36ABFF",
+  rival: "#FFFF902F",
 };
 
 /** Sizes the host also needs; written to index.json. All dp. */
@@ -74,7 +74,7 @@ const LAYOUT = {
   hintWidth: 440,
   hintHeight: 34,
   netWidth: 180,
-  netHeight: 92,
+  netHeight: 142,
 };
 
 // ---- Building blocks -----------------------------------------------------------------------------------
@@ -139,10 +139,13 @@ const picture = (name, width, height = width) => ({
  * A button that sends the host action [action] (with [value], if given). `sub` is what goes under the label.
  * `dim` is a flag that greys it out; `mark` is a flag that underlines it as the current choice.
  */
-function button(label, action, { value, width = 120, height = 44, color = C.button, sub, dim, mark, size = 14, describe } = {}) {
-  const lines = label ? [bold(label, size)] : [];
+function button(label, action, { value, width = 120, height = 44, color = C.button, sub, dim, mark, size = 14, describe, glyph } = {}) {
+  const lines = label ? [glyph ? row([symbol(glyph, size + 4), gap(7), bold(label, size)]) : bold(label, size)] : [];
   if (sub) lines.push(sub);
-  const layers = [column(lines, { horizontalAlignment: "center" })];
+  const layers = [
+    column([rule(width, 1, color === C.accent ? "#8863D8FF" : "#364D9BBF"), vgap(height - 3), rule(width, 2, "#40000812")]),
+    column(lines, { horizontalAlignment: "center" }),
+  ];
   if (mark) {
     layers.push(
       column(
@@ -162,7 +165,7 @@ function button(label, action, { value, width = 120, height = 44, color = C.butt
       modifiers: [
         { width },
         { height },
-        { clip: { type: "roundRect", radius: 8 } },
+        { clip: { type: "roundRect", radius: 4 } },
         { background: color },
         { semantics: { clickable: true, contentDescription: describe || label || action } },
         { onClick },
@@ -227,7 +230,7 @@ function dialog(doc, children, background = C.scrim) {
       children: [
         {
           column: {
-            modifiers: [{ clip: { type: "roundRect", radius: 14 } }, { background: C.card }, { padding: 20 }],
+            modifiers: [{ clip: { type: "roundRect", radius: 6 } }, { background: C.card }, { padding: 20 }],
             horizontalAlignment: "center",
             children,
           },
@@ -246,9 +249,12 @@ const allowed = (list, ids) => list.filter((x) => ids.includes(x.id));
 /** A bar [width] dp long, filled to the 0..1 variable [share]. */
 const meter = (share, width, color) => ({
   box: {
-    modifiers: [{ width }, { height: 9 }, { clip: { type: "roundRect", radius: 4 } }, { background: "#FF343D47" }],
+    modifiers: [{ width }, { height: 9 }, { clip: { type: "roundRect", radius: 2 } }, { background: "#FF343D47" }],
     horizontalAlignment: "start",
-    children: [{ box: { modifiers: [{ width: `${share} * ${width}` }, { height: 9 }, { background: color }] } }],
+    children: [
+      { box: { modifiers: [{ width: `${share} * ${width}` }, { height: 9 }, { background: color }] } },
+      row(Array.from({ length: 9 }, () => [gap(width / 10 - 1), rule(1, 9, "#77071526")]).flat()),
+    ],
   },
 });
 
@@ -259,30 +265,37 @@ function hud() {
     d,
     row(
       [
-        gap(6),
-        picture("ic_flux", 18),
+        gap(8),
+        picture("ic_flux", 17),
         gap(5),
-        num(d.v("flux"), 19, C.cyan),
-        gap(16),
-        label("YOU "),
+        {
+          text: {
+            ...num(d.v("flux"), 17, C.cyan).text,
+            modifiers: [{ width: 53 }],
+          },
+        },
+        gap(12),
+        rule(1, 20, "#FF32485D"),
+        gap(12),
+        bold("YOU", 10, C.ally),
         gap(4),
-        meter(d.v("coreA", 1), 90, C.ally),
+        meter(d.v("coreA", 1), 70, C.ally),
         gap(5),
         num(d.v("coreAHp"), 11, C.soft),
         gap(12),
-        label("RIVAL "),
+        bold("RIVAL", 10, C.rival),
         gap(4),
-        meter(d.v("coreB", 1), 90, C.rival),
+        meter(d.v("coreB", 1), 70, C.rival),
         gap(5),
         num(d.v("coreBHp"), 11, C.soft),
-        gap(14),
+        gap(9),
         num(d.v("minutes"), 14),
         text(":", 14),
         num(d.v("tens"), 14),
         num(d.v("ones"), 14),
-        gap(12),
-        showWide(d.v("surging"), 92, 30, row([label("SURGE +"), num(d.v("surge"), 13, C.amber), text("%", 11, C.amber)])),
-        showWide(d.v("overload"), 110, 30, bold("CORES FAILING", 11, C.red)),
+        gap(7),
+        showWide(d.v("surging"), 75, 30, row([label("SURGE +"), num(d.v("surge"), 12, C.amber), text("%", 11, C.amber)])),
+        showWide(d.v("overload"), 78, 30, bold("CORES FAILING", 10, C.red)),
         stretch(),
         showWide(d.v("showFps"), 56, 30, row([num(d.v("fps"), 12, C.soft), text(" fps", 10, C.soft)])),
         // Game speed is a solo control: in co-op both phones must run at the same pace.
@@ -304,7 +317,7 @@ function hud() {
 
 const bar = (children) =>
   row(children, {
-    modifiers: ["fillMaxSize", { clip: { type: "roundRect", radius: 10 } }, { background: C.bar }, { padding: LAYOUT.barPadding }],
+    modifiers: ["fillMaxSize", { clip: { type: "roundRect", radius: 5 } }, { background: C.bar }, { padding: LAYOUT.barPadding }],
   });
 
 /** What can be built in a mission: one slot each, in catalog order. */
@@ -320,7 +333,7 @@ function palette(m) {
           width: LAYOUT.slotWidth,
           height: 56,
           describe: s.name,
-          sub: column([picture(s.id, 34), vgap(2), num(String(s.tiers[0].cost), 12, C.cyan)], { horizontalAlignment: "center" }),
+          sub: column([picture(s.id, 27), bold(s.name, 9), num(String(s.tiers[0].cost), 11, C.cyan)], { horizontalAlignment: "center" }),
           dim: d.v(`dim_${s.id}`),
           mark: d.v(`build_${s.id}`),
         }),
@@ -401,7 +414,7 @@ function structureCard(s) {
   add(
     d,
     column([showTall(mine, LAYOUT.cardWidth - 8, 58, row(products)), { row: { verticalAlignment: "center", children: main.row.children } }], {
-      modifiers: ["fillMaxSize", { clip: { type: "roundRect", radius: 10 } }, { background: C.bar }, { padding: LAYOUT.barPadding }],
+      modifiers: ["fillMaxSize", { clip: { type: "roundRect", radius: 5 } }, { background: C.bar }, { padding: LAYOUT.barPadding }],
     }),
   );
 }
@@ -421,7 +434,7 @@ function army(m) {
           height: 56,
           describe: u.name,
           mark: d.v(`takes_${u.id}`, 1),
-          sub: column([picture(u.id, 32), num(d.v(`has_${u.id}`), 13)], { horizontalAlignment: "center" }),
+          sub: column([picture(u.id, 27), bold(u.name, 9), num(d.v(`has_${u.id}`), 11, C.cyan)], { horizontalAlignment: "center" }),
         }),
         gap(4),
       ]),
@@ -482,7 +495,7 @@ const HINTS = {
 function hint(id, message) {
   add(new Doc(`hint_${id}`, LAYOUT.hintWidth, LAYOUT.hintHeight), {
     box: {
-      modifiers: ["fillMaxSize", { clip: { type: "roundRect", radius: 10 } }, { background: C.bar }],
+      modifiers: ["fillMaxSize", { clip: { type: "roundRect", radius: 5 } }, { background: C.bar }],
       horizontalAlignment: "center",
       verticalAlignment: "center",
       children: [text(message, 13)],
@@ -499,89 +512,103 @@ const fullScreen = (children, background = C.menu) =>
     verticalAlignment: "center",
   });
 
-/** The scene behind the title, cropped to fill whatever shape the screen is. */
-function titleScene() {
-  const { width, height, commands } = parts.title_art;
-  const scale = `max(width / ${width}, height / ${height})`;
-  add(new Doc("title_scene", 800, 360), {
-    canvas: {
-      modifiers: ["fillMaxSize"],
-      commands: [
-        { translate: { dx: `(width - ${width} * ${scale}) / 2`, dy: `(height - ${height} * ${scale}) / 2` } },
-        { scale: { sx: scale, sy: scale, pivotX: 0, pivotY: 0 } },
-        ...commands,
-      ],
-    },
-  });
-}
-
-/** The first screen: play on this phone, or link two phones. */
+/** The illustration sits behind the document, leaving the controls fully RemoteCompose. */
 function title() {
   const d = new Doc("title", 800, 360);
-  add(
-    d,
-    fullScreen(
-      [
-        picture("logo", 400, 120),
-        vgap(10),
-        button("PLAY SOLO", "play", { width: 250, height: 50, size: 16, color: C.accent }),
-        vgap(8),
-        row([
-          button("HOST GAME", "host", { width: 121, height: 44, size: 12 }),
-          gap(8),
-          button("JOIN GAME", "join", { width: 121, height: 44, size: 12 }),
-        ]),
-        vgap(8),
-        button("SETTINGS", "settings", { width: 250, height: 38, size: 12 }),
-        vgap(10),
-        text("Host and join to play together against the rival over Bluetooth.", 11, C.text),
-      ],
-      "#80101820",
-    ),
-  );
+  add(d, column([
+    picture("logo", 304, 91),
+    row([rule(54, 1, C.soft), gap(10), bold("F O R G E", 11, C.amber), gap(10), rule(54, 1, C.soft)]),
+    vgap(20),
+    button("PLAY SOLO", "play", { glyph: "play", width: 278, height: 50, size: 16, color: C.accent }),
+    vgap(8),
+    row([
+      button("HOST GAME", "host", { glyph: "host", width: 135, height: 42, size: 12 }),
+      gap(8),
+      button("JOIN GAME", "join", { glyph: "join", width: 135, height: 42, size: 12 }),
+    ]),
+    vgap(7),
+    text("Two phones  /  Wi-Fi or Bluetooth", 11, C.soft),
+    vgap(10),
+    button("SETTINGS", "settings", { glyph: "settings", width: 278, height: 36, size: 12, color: "#B518304B" }),
+  ], {
+    horizontalAlignment: "center",
+    verticalAlignment: "center",
+    modifiers: [{ width: 348 }, "fillMaxHeight"],
+  }));
+}
+
+const rule = (width, height, background) => ({ box: { modifiers: [{ width }, { height }, { background }] } });
+
+// Simple silhouettes for the primary menu actions, on a 24-unit canvas.
+const icons = {
+  play: "M5,2 L22,12 L5,22 Z",
+  host: "M10,3 L14,3 L14,10 L21,10 L21,14 L14,14 L14,21 L10,21 L10,14 L3,14 L3,10 L10,10 Z",
+  join: "M2,10 L11,10 L8,7 L10,5 L17,12 L10,19 L8,17 L11,14 L2,14 Z M15,3 L22,3 L22,21 L15,21 L15,18 L19,18 L19,6 L15,6 Z",
+  settings: "M2,6 L6,6 L6,3 L10,3 L10,6 L22,6 L22,9 L10,9 L10,12 L6,12 L6,9 L2,9 Z M2,15 L14,15 L14,12 L18,12 L18,15 L22,15 L22,18 L18,18 L18,21 L14,21 L14,18 L2,18 Z",
+};
+const symbol = (name, size) => ({
+  canvas: {
+    modifiers: [{ width: size }, { height: size }],
+    commands: [
+      { scale: { sx: "width / 24", sy: "height / 24", pivotX: 0, pivotY: 0 } },
+      { paint: { ops: [{ color: C.text }, { style: "fill" }] } },
+      { drawPath: { path: icons[name] } },
+    ],
+  },
+});
+
+/** Build the little prints from the actual map. Only solid terrain, crossings and bases are inked. */
+function landscape(m) {
+  const colors = ["#AE6947", "#50866A", "#759DB6", "#92A658", "#68B6C1", "#8B80C6", "#9963BE"];
+  const color = colors[(m.number - 1) % colors.length];
+  const commands = [{ scale: { sx: "width / " + m.grid[0].length, sy: "height / " + m.grid.length, pivotX: 0, pivotY: 0 } }];
+  for (const [match, ink] of [[/#+/g, color], [/=+/g, "#040C18"], [/[12]+/g, "#CCB68E"], [/A+/g, "#41BEFF"], [/B+/g, "#FFA02C"]]) {
+    let path = "";
+    m.grid.forEach((line, y) => {
+      for (const run of line.matchAll(match)) {
+        const x = run.index, end = x + run[0].length;
+        path += `M${x},${y} L${end},${y} L${end},${y+1.06} L${x},${y+1.06} Z `;
+      }
+    });
+    if (path) commands.push({ paint: { ops: [{ color: ink }, { style: "fill" }] } }, { drawPath: { path: path.trim() } });
+  }
+  return { canvas: { modifiers: [{ width: 134 }, { height: 52 }, { background: "#0B192A" }], commands } };
 }
 
 function missionSelect() {
   const d = new Doc("missions", 800, 360);
-  const perRow = 4;
   const rows = [];
-  for (let i = 0; i < missions.length; i += perRow) {
-    const cells = missions.slice(i, i + perRow).flatMap((m) => [
-      button(m.name, "mission", {
+  for (let i = 0; i < missions.length; i += 4) {
+    const cells = missions.slice(i, i + 4).flatMap((m) => [
+      button("", "mission", {
+        describe: m.name,
         value: m.number,
-        width: 166,
-        height: 88,
-        size: 14,
+        width: 152,
+        height: 106,
         dim: d.v(`lock_${m.number}`),
-        sub: column(
-          [
-            vgap(3),
-            row([text("MISSION ", 10, C.soft), text(m.number, 12, C.amber)]),
-            vgap(3),
-            row(
-              difficulties.map((x, k) =>
-                showWide(`max(0, min(1, ${d.v(`won_${m.number}`)} - ${k}))`, 48, 14, text(upper(x.name), 10, C.cyan)),
-              ),
-            ),
-          ],
-          { horizontalAlignment: "center" },
-        ),
+        sub: column([
+          row([bold(pad2(m.number), 11, C.amber), gap(6), bold(m.name, 12)]),
+          vgap(6),
+          landscape(m),
+          vgap(3),
+          row([
+            showWide(d.v(`lock_${m.number}`), 41, 13, bold("LOCKED", 9, C.soft)),
+            showWide(`(1 - ${d.v(`lock_${m.number}`)}) * (1 - min(1, ${d.v(`won_${m.number}`)}))`, 51, 13, bold("AVAILABLE", 9, C.cyan)),
+            ...difficulties.map((x, k) =>
+              showWide(`max(0, min(1, ${d.v(`won_${m.number}`)} - ${k}))`, 44, 13, text(upper(x.name), 9, C.cyan))),
+          ]),
+        ], { horizontalAlignment: "center" }),
       }),
-      gap(10),
+      gap(8),
     ]);
-    rows.push(row(cells), vgap(10));
+    rows.push(row(cells), vgap(8));
   }
-  add(
-    d,
-    fullScreen([
-      bold("CAMPAIGN", 24),
-      text("A mission opens when the one before it is won, alone or together.", 12, C.soft),
-      vgap(12),
-      ...rows,
-      vgap(4),
-      row([button("BACK", "back", { width: 130, height: 38, size: 12 }), gap(10), button("SETTINGS", "settings", { width: 130, height: 38, size: 12 })]),
-    ]),
-  );
+  add(d, fullScreen([
+    row([bold("CAMPAIGN", 20), gap(14), rule(1, 18, C.ally), gap(14), text("Win solo or in co-op to unlock the next mission.", 12, C.soft)]),
+    vgap(10),
+    ...rows,
+    row([button("BACK", "back", { width: 130, height: 38, size: 12 }), gap(10), button("SETTINGS", "settings", { width: 130, height: 38, size: 12 })]),
+  ]));
 }
 
 const sideCard = (children) =>
@@ -620,19 +647,32 @@ function briefing(m) {
   add(
     d,
     sideCard([
-      row([text(`MISSION ${m.number}`, 11, C.soft), text("   RIVAL: ", 11, C.soft), text(upper(m.rival.name), 11, C.rival)]),
+      row([bold(`MISSION ${pad2(m.number)}`, 11, C.ally), gap(10), rule(1, 12, C.soft), gap(10), text("RIVAL  ", 11, C.soft), bold(upper(m.rival.name), 11, C.rival)]),
+      vgap(4),
       bold(m.name, 24),
       vgap(6),
       ...m.briefing.map((line) => text(line, 12, C.text, { modifiers: [{ width: inner }] })),
       vgap(8),
       ...(fresh.length
-        ? [bold("NEW", 11, C.cyan), vgap(3), row(fresh.flatMap((x) => [picture(x.id, 34), gap(5)])), text(fresh.map((x) => x.name).join(", "), 11, C.soft, { modifiers: [{ width: inner }] }), vgap(8)]
+        ? [
+            bold("NEW THIS MISSION", 10, C.cyan),
+            vgap(4),
+            row(fresh.flatMap((x) => [
+              column([picture(x.id, 34), text(x.name, 10, C.soft)], {
+                modifiers: [{ width: 70 }, { height: 52 }, { background: "#FF0A1A2C" }],
+                horizontalAlignment: "center",
+                verticalAlignment: "center",
+              }),
+              gap(6),
+            ])),
+            vgap(8),
+          ]
         : []),
       difficultyChoice(d),
       vgap(4),
       ...difficultyNotes(d, "income", m.rival.income ?? 1),
       vgap(10),
-      row([button("BACK", "back", { width: 96 }), gap(10), button("START", "start", { width: 170, color: C.accent })]),
+      row([button("BACK", "back", { width: 96 }), gap(10), button("START", "start", { width: inner - 106, color: C.accent, glyph: "play" })]),
     ]),
   );
 }
@@ -687,7 +727,7 @@ function connecting() {
     bold("HOSTING A GAME", 24),
     vgap(10),
     text("Waiting for your partner to tap Join game on their phone.", 13),
-    text("Keep the two phones close together.", 12, C.soft),
+    text("Choose the same connection on both phones.", 12, C.soft),
     vgap(16),
     button("CANCEL", "leave", { width: 140 }),
   ]);
@@ -696,7 +736,7 @@ function connecting() {
     bold("LOOKING FOR A HOST", 24),
     vgap(10),
     text("Ask your partner to tap Host game on their phone.", 13),
-    row([text("Phones tried: ", 12, C.soft), num(join.v("tried"), 12, C.soft)]),
+    row([text("Connection attempts: ", 12, C.soft), num(join.v("tried"), 12, C.soft)]),
     vgap(16),
     button("CANCEL", "leave", { width: 140 }),
   ]);
@@ -742,11 +782,14 @@ function netStats() {
       [
         line("PING ", n("rtt"), text(" ms   mean ", 10, C.soft), n("rttMean")),
         line("WORST ", n("rttWorst"), text(" ms   n ", 10, C.soft), n("rttSamples")),
+        line("TX ", n("txRate"), text(" msg/s   ", 10, C.soft), n("txBytes"), text(" B/s", 10, C.soft)),
+        line("RX ", n("rxRate"), text(" msg/s   ", 10, C.soft), n("rxBytes"), text(" B/s", 10, C.soft)),
+        line("QUEUE ", n("queue"), text("   DELAY ", 10, C.soft), n("window"), text(" ticks", 10, C.soft)),
         line("INPUT LEAD ", n("lead"), text(" ticks", 10, C.soft)),
         line("STALLS ", n("stalls"), text("   ms ", 10, C.soft), n("stallMillis")),
         line("DESYNCS ", n("desyncs"), text("   RESYNCS ", 10, C.soft), n("resyncs")),
       ],
-      { modifiers: ["fillMaxSize", { clip: { type: "roundRect", radius: 8 } }, { background: C.bar }, { padding: 8 }] },
+      { modifiers: ["fillMaxSize", { clip: { type: "roundRect", radius: 4 } }, { background: C.bar }, { padding: 8 }] },
     ),
   );
 }
@@ -754,7 +797,7 @@ function netStats() {
 function pause() {
   const d = new Doc("pause", 800, 360);
   dialog(d, [
-    bold("PAUSED", 26),
+    row([rule(40, 2, C.ally), gap(14), bold("PAUSED", 24), gap(14), rule(40, 2, C.rival)]),
     vgap(14),
     row([
       button("RESUME", "resume", { width: 150, color: C.accent }),
@@ -778,11 +821,19 @@ function results(id, [heading, color]) {
   const line = (label, a, b) =>
     row([text(label, 12, C.soft, { modifiers: [{ width: 130 }] }), { box: { modifiers: [{ width: 70 }], children: [num(d.v(a), 14, C.ally)] } }, num(d.v(b), 14, C.rival)]);
   dialog(d, [
-    bold(heading, 28, color),
+    bold(heading, 24, color),
     vgap(4),
     row([num(d.v("minutes"), 14), text(":", 14), num(d.v("tens"), 14), num(d.v("ones"), 14)]),
     vgap(10),
     column([
+      row([
+        text("MATCH TOTALS", 10, C.soft, { modifiers: [{ width: 130 }] }),
+        text("ALLIES", 10, C.ally, { modifiers: [{ width: 70 }] }),
+        text("RIVAL", 10, C.rival),
+      ]),
+      vgap(3),
+      rule(250, 1, "#FF34536B"),
+      vgap(3),
       line("Flux mined", "minedA", "minedB"),
       line("Units launched", "launchedA", "launchedB"),
       line("Units destroyed", "killsA", "killsB"),
@@ -816,10 +867,10 @@ function settings() {
     return [
       row(
         [
-          text(s.label, 14),
-          stretch(),
+          { box: { modifiers: [{ width: 222 }], horizontalAlignment: "start", children: [text(s.label, 14)] } },
           button("", "toggle", {
             value: s.id,
+            describe: s.label,
             width: 72,
             height: 36,
             sub: row([showWide(on, 24, 18, bold("ON", 13, C.cyan)), showWide(`(1 - ${on})`, 30, 18, bold("OFF", 13, C.soft))]),
@@ -830,7 +881,7 @@ function settings() {
       vgap(8),
     ];
   });
-  dialog(d, [bold("SETTINGS", 26), vgap(14), ...rows, vgap(8), button("BACK", "back", { width: 140, color: C.accent })]);
+  dialog(d, [row([symbol("settings", 20), gap(9), bold("SETTINGS", 22)]), vgap(14), ...rows, vgap(6), button("BACK", "back", { width: 140, color: C.accent })]);
 }
 
 // ---- Write, validate, compile --------------------------------------------------------------------------
@@ -842,7 +893,6 @@ for (const m of missions) army(m);
 for (const [id, label] of Object.entries(ACTIONS)) thumbButton(id, label, `ic_${id}`, id === "build" ? C.accent : "#FF2A6B5C");
 thumbButton("army", "LAUNCH", "ic_launch", C.accent, (d) => num(d.v("reserve"), 14, C.cyan));
 for (const [id, message] of Object.entries(HINTS)) hint(id, message);
-titleScene();
 title();
 missionSelect();
 for (const m of missions) briefing(m);

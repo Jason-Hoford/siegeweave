@@ -107,6 +107,7 @@ class WorldRenderer(
         effects: Effects,
         overlay: Overlay,
         delta: Float,
+        particles: Boolean,
     ) {
         camera = view
         height = view.screenHeight
@@ -114,7 +115,9 @@ class WorldRenderer(
         clock += delta
         ground()
         bridges()
+        if (particles) atmosphere()
         routes(overlay)
+        lighting(runner)
         ore(runner)
         structures(overlay)
         units(runner)
@@ -136,6 +139,7 @@ class WorldRenderer(
         val picture = terrain()
         val left = sx(0f)
         val bottom = sy(map.height.toFloat())
+        surround(left, bottom)
         if (picture != null) {
             assets.batch.setColor(1f, 1f, 1f, 1f)
             assets.batch.draw(picture, left, bottom, map.width * tile, map.height * tile)
@@ -167,6 +171,71 @@ class WorldRenderer(
                 sy(cell / map.width + 0.5f),
                 tile * 1.1f,
             )
+        }
+    }
+
+    /** Recessed, hatched table edge. Draw it underneath the board, leaving touch geometry alone. */
+    private fun surround(
+        left: Float,
+        bottom: Float,
+    ) {
+        val width = camera.screenWidth
+        val w = map.width * tile
+        val h = map.height * tile
+        if (left <= 0 && bottom <= 0 && left + w >= width && bottom + h >= height) return
+        val pitch = maxOf(tile * 0.56f, 12f)
+        assets.tint(0x081322)
+        assets.rect(0f, 0f, width, height)
+        assets.tint(0x162639, 0.68f)
+        var start = (left - bottom) % pitch - height - pitch
+        while (start < width) {
+            assets.line(start, 0f, start + height, height, maxOf(1f, tile * 0.032f))
+            start += pitch
+        }
+        val rim = tile * 0.21f
+        assets.tint(0x030C18)
+        assets.rect(left - rim, bottom - rim, w + 2 * rim, h + 2 * rim)
+        assets.tint(0x32475C)
+        assets.rect(left - rim * 0.32f, bottom - rim * 0.32f, w + rim * 0.64f, h + rim * 0.64f)
+        assets.tint(0x77B2CF, 0.65f)
+        for (i in 0..map.width step 2) {
+            val size = if (i % 8 == 0) rim else rim * 0.5f
+            assets.rect(left + i * tile, bottom - rim, rim * 0.23f, size)
+            assets.rect(left + i * tile, bottom + h + rim - size, rim * 0.23f, size)
+        }
+        for (i in 0..map.height step 2) {
+            val size = if (i % 8 == 0) rim else rim * 0.5f
+            assets.rect(left - rim, bottom + i * tile, size, rim * 0.23f)
+            assets.rect(left + w + rim - size, bottom + i * tile, size, rim * 0.23f)
+        }
+    }
+
+    /** Embers, pollen, snow or violet motes. Keep them below the play pieces and away from the map edge. */
+    private fun atmosphere() {
+        if (map.width < 6 || map.height < 5) return
+        val mission = sim.mission.number
+        val snow = mission == 3 || mission == 5
+        val color =
+            when (mission) {
+                1 -> 0xFFAC5F
+                2, 4 -> 0xF5FFAD
+                3, 5 -> 0xCBF3FF
+                else -> 0xD59BFF
+            }
+        val speed = if (snow) 0.24f else 0.13f
+        for (i in 0 until if (snow) 154 else 94) {
+            val phase = clock * speed * (1f + i % 7 * 0.09f) + i * 0.737f
+            val t = phase % 1f
+            val wind = if (snow) t * 1.8f else kotlin.math.sin(phase * 5f) * 0.4f
+            val x = sx(1.45f + (i * 2.345f + phase.toInt() * 1.35f) % (map.width - 5f) + wind)
+            val y =
+                sy(1f + (i * 5.711f + phase.toInt() * 2.16f) % (map.height - 4f) + if (snow) t * 2f else 2f - t * 2f)
+            if (!visible(x, y, tile)) continue
+            val alpha = t * (1f - t)
+            assets.tint(color, alpha * 0.96f)
+            assets.glow(x, y, tile * 0.19f)
+            assets.tint(color, alpha * 2.25f)
+            assets.disc(x, y, maxOf(0.85f, tile * 0.029f))
         }
     }
 
@@ -213,6 +282,39 @@ class WorldRenderer(
         }
     }
 
+    /** Light the floor beneath the original animated documents. Everything uses the visual clock. */
+    private fun lighting(runner: MatchRunner) {
+        val pulse = abs(clock * 1.3f % 2f - 1f)
+        for (team in 0 until SimConfig.TEAMS) {
+            val x = sx(map.coreCenterX(team) * T)
+            val y = sy(map.coreCenterY(team) * T)
+            if (!visible(x, y, tile * 3f)) continue
+            assets.tint(TEAM[team], 0.31f + pulse * 0.12f)
+            assets.glow(x, y, tile * 3.2f)
+            assets.tint(0x020712, 0.83f)
+            assets.glow(x + tile * 0.14f, y - tile * 0.26f, tile * 1.95f)
+            assets.tint(TEAM[team], 0.65f)
+            assets.circle(x, y, tile * 1.16f, tile * 0.044f)
+            for (i in 0..3) {
+                val angle = clock * 0.52f + i * 1.5707964f
+                val px = x + kotlin.math.cos(angle) * tile * 1.16f
+                val py = y + kotlin.math.sin(angle) * tile * 1.16f
+                assets.tint(TEAM[team], 0.8f)
+                assets.glow(px, py, tile * 0.34f)
+                assets.tint(0xE8FCFF)
+                assets.disc(px, py, tile * 0.056f)
+            }
+        }
+        for (o in sim.ores) {
+            if (o.fallTicks > 0 || o.carrier >= 0) continue
+            val x = sx(runner.oreX(o))
+            val y = sy(runner.oreY(o))
+            if (!visible(x, y, tile * 1.3f)) continue
+            assets.tint(if (o.rich) RICH else FLUX, 0.32f + 0.18f * pulse)
+            assets.glow(x, y, tile * 1.28f)
+        }
+    }
+
     private fun ore(runner: MatchRunner) {
         for (o in sim.ores) {
             if (o.fallTicks <= 0) continue
@@ -227,6 +329,13 @@ class WorldRenderer(
 
     private fun structures(overlay: Overlay) {
         val list = sim.structures
+        assets.tint(0x020817, 0.62f)
+        for (i in list.indices) {
+            val s = list[i]
+            val x = sx(s.x + 0.5f)
+            val y = sy(s.y + 0.5f)
+            if (visible(x, y, tile)) assets.glow(x + tile * 0.08f, y - tile * 0.16f, tile * 0.95f)
+        }
         for (i in list.indices) {
             val s = list[i]
             val x = sx(s.x + 0.5f)
@@ -366,6 +475,12 @@ class WorldRenderer(
             assets.line(x1, y1, x2, y2, tile * 0.11f)
             assets.tint(0xF2C230)
             assets.line(x1, y1, x2, y2, tile * 0.05f)
+            val t = clock * 1.7f % 1f
+            val px = x2 + t * (x1 - x2)
+            val py = y2 + t * (y1 - y2)
+            assets.glow(px, py, tile * 0.26f)
+            assets.tint(0xFFFCEA)
+            assets.disc(px, py, tile * 0.055f)
         }
     }
 
@@ -444,8 +559,20 @@ class WorldRenderer(
 
     private fun effects(fx: Effects) {
         for (i in 0 until fx.beamCount) {
-            assets.tint(fx.beamColor[i], fx.beamLife[i] / Effects.BEAM_SECONDS)
-            assets.line(sx(fx.beamX1[i]), sy(fx.beamY1[i]), sx(fx.beamX2[i]), sy(fx.beamY2[i]), tile * 0.06f)
+            val left = fx.beamLife[i] / Effects.BEAM_SECONDS
+            val x = sx(fx.beamX1[i])
+            val y = sy(fx.beamY1[i])
+            val tx = sx(fx.beamX2[i])
+            val ty = sy(fx.beamY2[i])
+            assets.tint(fx.beamColor[i], left * 0.3f)
+            assets.line(x, y, tx, ty, tile * 0.17f)
+            assets.tint(fx.beamColor[i], left)
+            assets.line(x, y, tx, ty, tile * 0.085f)
+            assets.glow(tx, ty, tile * 0.67f)
+            assets.glow(x, y, tile * 0.48f)
+            assets.tint(0xFFFCE5, left)
+            assets.line(x, y, tx, ty, maxOf(1f, tile * 0.032f))
+            assets.disc(tx, ty, tile * 0.125f * left)
         }
         for (i in 0 until fx.ringCount) {
             val left = fx.ringLife[i] / Effects.RING_SECONDS
@@ -519,10 +646,13 @@ class WorldRenderer(
         fun x(v: Float) = left + v * scale
 
         fun y(v: Float) = top - v * scale
-        assets.tint(0x10151C, 0.9f)
-        assets.rect(left - 3f, bottom - 3f, w + 6f, h + 6f)
+        val frame = 2f * assets.dp
+        assets.tint(0x06101D, 0.95f)
+        assets.rect(left - frame, bottom - frame, w + frame * 2f, h + frame * 2f)
+        assets.tint(0x688CAC, 0.85f)
+        assets.rect(left - frame, top, w + frame * 2f, frame * 0.6f)
         terrain()?.let {
-            assets.batch.setColor(1f, 1f, 1f, 0.9f)
+            assets.batch.setColor(0.72f, 0.78f, 0.88f, 0.95f)
             assets.batch.draw(it, left, bottom, w, h)
         }
         for (s in sim.structures) {
@@ -622,6 +752,18 @@ class WorldRenderer(
         terrainRegion = region
         Gdx.app.log(TAG, "terrain: ground painted in ${(System.nanoTime() - before) / 1_000_000} ms")
         return region
+    }
+
+    /** Move the existing GPU image from the outgoing screen. Never share disposal responsibility. */
+    internal fun reuseTerrain(previous: WorldRenderer) {
+        if (previous.map !== map || previous.sim.mission.number != sim.mission.number || terrain != null) return
+        val image = previous.terrain ?: return
+        val region = previous.terrainRegion ?: return
+        previous.terrain = null
+        previous.terrainRegion = null
+        terrain = image
+        terrainRegion = region
+        Gdx.app.log("Siegeweave", "Reused terrain for map ${sim.mission.number}")
     }
 
     /** Frees the ground picture; it is made again when next needed. */

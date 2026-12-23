@@ -98,11 +98,18 @@ class CoopFrame(
     /** Values for the network overlay, in the order of [SiegeweaveGame.NET_STATS]. */
     val stats: FloatArray,
 ) {
-    fun same(other: CoopFrame?): Boolean =
-        other != null && stage == other.stage && host == other.host && linked == other.linked &&
-            closeReason == other.closeReason && mission == other.mission && difficulty == other.difficulty &&
-            meReady == other.meReady && partnerReady == other.partnerReady && paused == other.paused &&
-            matchId == other.matchId && reconnectSecs == other.reconnectSecs && stats.contentEquals(other.stats)
+    /** Compare live values before allocating a snapshot for the Android UI thread. */
+    fun matches(
+        link: CoopLink,
+        reason: Int,
+        id: Int,
+        seconds: Int,
+        currentStats: FloatArray,
+    ): Boolean =
+        stage == link.stage && host == link.host && linked == link.linked && closeReason == reason &&
+            mission == link.localLobby.mission && difficulty == link.localLobby.difficulty &&
+            meReady == link.localLobby.ready && partnerReady == (link.remoteLobby?.ready == true) &&
+            paused == link.paused && matchId == id && reconnectSecs == seconds && stats.contentEquals(currentStats)
 }
 
 /** Where the game sends what the RemoteCompose panels should show. Called on the render thread. */
@@ -379,6 +386,9 @@ class SiegeweaveGame(
         coop = CoopLink(host, identity, log = ::log)
         coopAutoplay = autoplay
         coopSent = null
+        stats.fill(0f)
+        statsAge = 0f
+        nextWaitReport = 0L
         coopStage = CoopLink.Stage.WAITING
         downSeconds = 0f
         log("co-op ${if (host) "host" else "join"} started")
@@ -421,17 +431,10 @@ class SiegeweaveGame(
     private fun serviceCoop(delta: Float) {
         val link = coop ?: return
         link.service()
+        // HELLO can arrive a frame before the host's map. Avoid painting the default map in between.
+        if (!link.host && link.stage == CoopLink.Stage.LOBBY && link.remoteLobby == null) return
         if (link.stage != coopStage) {
-            log(
-                "co-op stage ${link.stage}" +
-                    if (link.stage ==
-                        CoopLink.Stage.LOBBY
-                    ) {
-                        " with ${link.remoteName}"
-                    } else {
-                        ""
-                    },
-            )
+            log("co-op stage ${link.stage}")
             coopStage = link.stage
         }
         var closeReason = link.closeReason
@@ -462,22 +465,24 @@ class SiegeweaveGame(
             readStats(link)
         }
         val m = match?.takeIf { it.coop }
-        val frame =
-            CoopFrame(
-                link.stage,
-                link.host,
-                link.linked,
-                closeReason,
-                link.localLobby.mission,
-                link.localLobby.difficulty,
-                link.localLobby.ready,
-                link.remoteLobby?.ready == true,
-                link.paused,
-                m?.request?.id ?: 0,
-                (RECONNECT_SECONDS - downSeconds).toInt().coerceAtLeast(0),
-                stats.copyOf(),
-            )
-        if (!frame.same(coopSent)) {
+        val id = m?.request?.id ?: 0
+        val seconds = (RECONNECT_SECONDS - downSeconds).toInt().coerceAtLeast(0)
+        if (coopSent?.matches(link, closeReason, id, seconds, stats) != true) {
+            val frame =
+                CoopFrame(
+                    link.stage,
+                    link.host,
+                    link.linked,
+                    closeReason,
+                    link.localLobby.mission,
+                    link.localLobby.difficulty,
+                    link.localLobby.ready,
+                    link.remoteLobby?.ready == true,
+                    link.paused,
+                    id,
+                    seconds,
+                    stats.copyOf(),
+                )
             coopSent = frame
             sink.coop(frame)
         }
@@ -553,6 +558,8 @@ class SiegeweaveGame(
         }
     }
 
+    private var nextWaitReport = 0L
+
     private fun readStats(link: CoopLink) {
         val session = link.session
         val m = match?.takeIf { it.coop }
@@ -565,6 +572,19 @@ class SiegeweaveGame(
         stats[6] = (stallSeconds * 1000).toInt().toFloat()
         stats[7] = (session?.desyncs ?: 0).toFloat()
         stats[8] = (session?.resyncs ?: 0).toFloat()
+        stats[9] = link.txRate.toFloat()
+        stats[10] = link.rxRate.toFloat()
+        stats[11] = link.txBytesPerSecond.toFloat()
+        stats[12] = link.rxBytesPerSecond.toFloat()
+        stats[13] = link.queuePeak.toFloat()
+        stats[14] = (session?.delayTicks ?: 0).toFloat()
+        if (session != null && m != null && System.nanoTime() >= nextWaitReport) {
+            nextWaitReport = System.nanoTime() + 5_000_000_000
+            log(
+                "WaitStats tick=${m.runner.sim.tick} stalls=$stalls totalMs=${stats[6].toInt()}" +
+                    " lead=${stats[4].toInt()} delay=${session.delayTicks} snapshots=${session.resyncs} desyncs=${session.desyncs}",
+            )
+        }
     }
 
     private fun log(message: String) = Gdx.app.log(TAG, message)
@@ -633,6 +653,7 @@ class SiegeweaveGame(
 
     private fun show(next: Screen) {
         val old = screen
+        if (old is MatchScreen && next is MatchScreen) next.reuseTerrain(old)
         setScreen(next)
         old?.dispose()
     }
@@ -649,7 +670,23 @@ class SiegeweaveGame(
 
         /** The network overlay's variables, in the order of [CoopFrame.stats]. */
         val NET_STATS: List<String> =
-            listOf("rtt", "rttMean", "rttWorst", "rttSamples", "lead", "stalls", "stallMillis", "desyncs", "resyncs")
+            listOf(
+                "rtt",
+                "rttMean",
+                "rttWorst",
+                "rttSamples",
+                "lead",
+                "stalls",
+                "stallMillis",
+                "desyncs",
+                "resyncs",
+                "txRate",
+                "rxRate",
+                "txBytes",
+                "rxBytes",
+                "queue",
+                "window",
+            )
 
         private const val TAG = "Siegeweave"
         private const val FIRST_COOP_MATCH_ID = 1_000_000

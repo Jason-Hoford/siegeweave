@@ -14,7 +14,6 @@ class RenderAssets(
     val batch = SpriteBatch(2000)
 
     /** A white pixel, tinted and stretched for every flat shape (tiles, bars, particles, lines, buttons). */
-    private val whiteTexture: Texture
     val white: TextureRegion
 
     private val spriteTexture: Texture
@@ -24,19 +23,15 @@ class RenderAssets(
     /** A filled disc and a soft blob, for particles, the stick and shadows. */
     private val discTexture: Texture
     val disc: TextureRegion
+    private val glow: TextureRegion
+    private val ring: RingMesh
 
     /** Screen pixels per density-independent pixel. */
     val dp: Float = Gdx.graphics.density.coerceAtLeast(1f)
 
     init {
-        val pixmap = Pixmap(1, 1, Pixmap.Format.RGBA8888)
-        pixmap.setColor(1f, 1f, 1f, 1f)
-        pixmap.fill()
-        whiteTexture = Texture(pixmap)
-        pixmap.dispose()
-        white = TextureRegion(whiteTexture)
-
-        val round = Pixmap(DISC, DISC, Pixmap.Format.RGBA8888)
+        // Lines, particles and light pools share one atlas so a shot can be drawn in a single batch.
+        val round = Pixmap(DISC * 2, DISC, Pixmap.Format.RGBA8888)
         round.blending = Pixmap.Blending.None
         for (py in 0 until DISC) {
             for (px in 0 until DISC) {
@@ -45,12 +40,18 @@ class RenderAssets(
                 val edge = (DISC / 2f - 1f - kotlin.math.sqrt(dx * dx + dy * dy)).coerceIn(0f, 1f)
                 round.setColor(1f, 1f, 1f, edge)
                 round.drawPixel(px, py)
+                val light = (1f - (dx * dx + dy * dy) * 4f / (DISC * DISC)).coerceAtLeast(0f)
+                round.setColor(1f, 1f, 1f, light * light * light)
+                round.drawPixel(px + DISC, py)
             }
         }
         discTexture = Texture(round, true)
         discTexture.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear)
         round.dispose()
-        disc = TextureRegion(discTexture)
+        disc = TextureRegion(discTexture, 0, 0, DISC, DISC)
+        white = TextureRegion(discTexture, DISC / 2 - 1, DISC / 2 - 1, 2, 2)
+        ring = RingMesh((white.u + white.u2) / 2f, (white.v + white.v2) / 2f)
+        glow = TextureRegion(discTexture, DISC, 0, DISC, DISC)
 
         val side = SpriteLayout.SIDE
         val picture = Pixmap(side, side, Pixmap.Format.RGBA8888)
@@ -109,6 +110,14 @@ class RenderAssets(
         batch.setColor(((rgb shr 16) and 0xFF) / 255f, ((rgb shr 8) and 0xFF) / 255f, (rgb and 0xFF) / 255f, alpha)
     }
 
+    fun glow(
+        x: Float,
+        y: Float,
+        radius: Float,
+    ) {
+        batch.draw(glow, x - radius, y - radius, radius * 2f, radius * 2f)
+    }
+
     fun rect(
         x: Float,
         y: Float,
@@ -139,29 +148,19 @@ class RenderAssets(
         radius: Float,
         thickness: Float,
     ) {
-        var px = cx + radius
-        var py = cy
-        for (i in 1..CIRCLE_SEGMENTS) {
-            val a = i * TWO_PI / CIRCLE_SEGMENTS
-            val nx = cx + kotlin.math.cos(a) * radius
-            val ny = cy + kotlin.math.sin(a) * radius
-            line(px, py, nx, ny, thickness)
-            px = nx
-            py = ny
-        }
+        if (radius <= 0f || thickness <= 0f) return
+        val vertices = ring.vertices(cx, cy, radius, thickness, batch.packedColor)
+        batch.draw(discTexture, vertices, 0, vertices.size)
     }
 
     override fun dispose() {
         batch.dispose()
         spriteTexture.dispose()
         discTexture.dispose()
-        whiteTexture.dispose()
     }
 
     private companion object {
         const val DISC = 64
-        const val CIRCLE_SEGMENTS = 48
-        const val TWO_PI = 6.2831855f
         const val DEGREES = 57.29578f
     }
 }
