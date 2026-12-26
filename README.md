@@ -50,6 +50,24 @@ Extras for `adb shell am start -n io.github.hoford.siegeweave/.app.MainActivity`
 | `--es coop host --ei tcp 27183` | debug builds: hosts over TCP instead of Bluetooth |
 | `--es coop join --ei tcp 27183 --es tcpHost 10.0.2.2` | debug builds: joins over TCP |
 
+## Xbox and PS4 controllers
+
+Pair a Bluetooth Xbox controller or DualShock 4 in Android Settings. In a build from this checkout, move either stick in the menus to reveal the cyan cursor. The linked Forge build 2 APK predates controller support.
+
+Open **Settings → Controller** from the title or pause menu. Select two buttons to swap their actions. Tap the flight or cursor control to invert its vertical axis independently. Changes save automatically. **Reset Defaults** restores normal vertical movement and these assignments.
+
+| Xbox | PS4 | Default action |
+| --- | --- | --- |
+| Left stick | Left stick | Fly during play |
+| Right stick | Right stick | Move the cursor |
+| A | Cross | Tap at the cursor, including menus, build buttons and map tiles |
+| B | Circle | Back or toggle pause during play |
+| X | Square | Grab or drop a mineral |
+| Y | Triangle | Open or close the launch panel |
+| Menu | Options | Pause or resume |
+
+For building, select a structure and then click a tile. Use touch for drag, pinch and long-press gestures. Android permission prompts and connection dialogs use the phone’s normal controls.
+
 ## How to play
 
 - Left thumb: put it down anywhere on the left and fly.

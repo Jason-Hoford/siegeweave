@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.window.OnBackInvokedDispatcher
 import com.badlogic.gdx.backends.android.AndroidApplication
 import com.badlogic.gdx.backends.android.AndroidApplicationConfiguration
@@ -87,6 +88,7 @@ class MainActivity : AndroidApplication() {
         ui.game = game
         initialize(game, config)
         ui.attach()
+        pad = Gamepad(this, ui)
         ui.start(options)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {
@@ -97,7 +99,18 @@ class MainActivity : AndroidApplication() {
 
     private fun art(name: String): ByteArray = assets.open("art/$name.rc").use { it.readBytes() }
 
+    private lateinit var pad: Gamepad
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
+        (::pad.isInitialized && pad.motion(event)) || super.dispatchGenericMotionEvent(event)
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (::pad.isInitialized && !hasFocus) pad.reset()
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (::pad.isInitialized && pad.key(event)) return true
         if (event.keyCode == KeyEvent.KEYCODE_BACK && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             if (event.action == KeyEvent.ACTION_UP && !ui.back()) finish()
             return true
@@ -106,11 +119,13 @@ class MainActivity : AndroidApplication() {
     }
 
     override fun onPause() {
+        pad.reset()
         ui.onHostPause()
         super.onPause()
     }
 
     override fun onDestroy() {
+        pad.dispose()
         ui.onHostDestroy()
         super.onDestroy()
     }

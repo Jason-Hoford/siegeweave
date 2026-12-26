@@ -881,7 +881,42 @@ function settings() {
       vgap(8),
     ];
   });
-  dialog(d, [row([symbol("settings", 20), gap(9), bold("SETTINGS", 22)]), vgap(14), ...rows, vgap(6), button("BACK", "back", { width: 140, color: C.accent })]);
+  dialog(d, [row([symbol("settings", 20), gap(9), bold("SETTINGS", 22)]), vgap(14), ...rows, vgap(6), row([button("BACK", "back", { width: 120 }), gap(10), button("CONTROLLER", "controller", { width: 164, color: C.accent })])]);
+}
+
+function controller() {
+  const d = new Doc("controller", 800, 360);
+  const actions = { SELECT: "Select / build", BACK: "Back / pause", PAUSE: "Pause / resume", GRAB: "Grab / drop", ARMY: "Launch panel" };
+  const buttons = ["A   /   Cross", "B   /   Circle", "Menu   /   Options", "X   /   Square", "Y   /   Triangle"];
+  const mappings = [0, 1, 3, 4, 2].flatMap((i) => [
+    button("", "map_button", {
+      value: i, width: 292, height: 36, describe: buttons[i], mark: d.v(`selected_${i}`),
+      sub: row([
+        { box: { modifiers: [{ width: 136 }], horizontalAlignment: "start", children: [bold(buttons[i], 13, C.cyan)] } },
+        ...Object.entries(actions).map(([key, label]) => showWide(d.v(`button_${i}_${key}`), 126, 20, bold(label, 13))),
+      ]),
+    }), vgap(5),
+  ]);
+  function axis(label, action) {
+    const on = d.v(action);
+    return button(label, action, {
+      width: 222, height: 54, size: 13,
+      sub: row([showWide(on, 120, 18, bold("Inverted Y", 12, C.cyan)), showWide(`(1 - ${on})`, 120, 18, text("Normal Y", 12, C.soft))]),
+    });
+  }
+  dialog(d, [
+    bold("CONTROLLER", 21), vgap(5),
+    text("Select two buttons to swap actions. Changes save automatically.", 13, C.soft), vgap(12),
+    row([
+      column(mappings), gap(18),
+      column([
+        axis("Left stick  /  Flight", "invert_flight"), vgap(6),
+        axis("Right stick  /  Cursor", "invert_cursor"), vgap(8),
+        button("RESET DEFAULTS", "reset_controller", { width: 222, height: 36, size: 12 }), vgap(6),
+        button("BACK", "back", { width: 222, height: 38, color: C.accent }),
+      ]),
+    ]),
+  ]);
 }
 
 // ---- Write, validate, compile --------------------------------------------------------------------------
@@ -903,6 +938,7 @@ netStats();
 pause();
 for (const [id, look] of Object.entries(RESULTS)) results(id, look);
 settings();
+controller();
 
 const rcDir = join(assetsDir, "rc");
 rmSync(jsonDir, { recursive: true, force: true });

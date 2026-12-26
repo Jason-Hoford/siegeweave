@@ -292,6 +292,15 @@ class SiegeweaveGame(
         }
     }
 
+    fun steerShip(
+        x: Float,
+        y: Float,
+    ) {
+        val pilot = match?.screen?.pilot ?: return
+        pilot.stickX = x
+        pilot.stickY = -y
+    }
+
     /** A tap on an in-match document; see [MatchActions]. */
     fun matchAction(
         name: String,

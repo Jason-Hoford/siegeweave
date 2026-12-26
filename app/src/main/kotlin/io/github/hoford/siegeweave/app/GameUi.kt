@@ -107,6 +107,17 @@ class GameUi(
     private var difficulty = "normal"
     private var paused = false
     private var settingsOpen = false
+    private var controllerOpen = false
+    private var selectedButton: Int? = null
+    internal var controls = ControllerSettings.decode(prefs.getString("controller", null))
+        private set
+
+    private fun saveControls(value: ControllerSettings) {
+        controls = value
+        prefs.edit().putString("controller", value.encode()).apply()
+        selectedButton = null
+    }
+
     private var result: String? = null
     private var matchId = 0
     private var autoplay = false
@@ -388,6 +399,10 @@ class GameUi(
     fun back(): Boolean {
         when {
             notice != null -> notice = null
+            controllerOpen -> {
+                selectedButton = null
+                controllerOpen = false
+            }
             settingsOpen -> settingsOpen = false
             screen == Screen.COOP_CONNECT || screen == Screen.COOP_LOBBY -> return true.also { endCoop() }
             coopActive && result != null -> return true.also { endCoop() }
@@ -399,6 +414,24 @@ class GameUi(
         }
         refresh()
         return true
+    }
+
+    val flying: Boolean
+        get() = screen == Screen.MATCH && !paused && result == null && !settingsOpen && notice == null
+
+    fun steer(
+        x: Float,
+        y: Float,
+    ) = game { steerShip(x, y) }
+
+    fun controllerPause() {
+        if (screen == Screen.MATCH && !settingsOpen && notice == null && result == null) {
+            onAction(if (paused) "resume" else "pause", null)
+        }
+    }
+
+    fun controllerAction(name: String) {
+        if (flying) onAction(name, null)
     }
 
     private fun onAction(
@@ -458,6 +491,18 @@ class GameUi(
             "settings" -> {
                 settingsOpen = true
             }
+
+            "controller" -> controllerOpen = true
+
+            "map_button" -> {
+                val index = value?.toIntOrNull()?.takeIf { it in controls.actions.indices } ?: return
+                val first = selectedButton
+                if (first == null) selectedButton = index else saveControls(controls.swap(first, index))
+            }
+
+            "invert_flight" -> saveControls(controls.copy(invertFlight = !controls.invertFlight))
+            "invert_cursor" -> saveControls(controls.copy(invertCursor = !controls.invertCursor))
+            "reset_controller" -> saveControls(ControllerSettings())
 
             "toggle" -> {
                 val key = value ?: return
@@ -574,6 +619,7 @@ class GameUi(
         val cover =
             when {
                 notice != null -> "notice_$notice"
+                controllerOpen -> "controller"
                 settingsOpen -> "settings"
                 screen == Screen.COOP_CONNECT -> if (coopHost) "connect_host" else "connect_join"
                 inMatch && coopActive && frame != null && !frame.linked && result == null -> "reconnect"
@@ -586,6 +632,17 @@ class GameUi(
         visible(full, cover != null)
         if (cover != null) docs.show(full, cover)
         when (cover) {
+            "controller" -> {
+                full.set("invert_flight", controls.invertFlight)
+                full.set("invert_cursor", controls.invertCursor)
+                controls.actions.forEachIndexed { index, action ->
+                    full.set("selected_$index", selectedButton == index)
+                    for (choice in PadAction.entries) {
+                        full.set("button_${index}_${choice.name}", action == choice)
+                    }
+                }
+            }
+
             "settings" -> {
                 for (key in docs.settings) full.set("set_$key", setting(key))
             }
