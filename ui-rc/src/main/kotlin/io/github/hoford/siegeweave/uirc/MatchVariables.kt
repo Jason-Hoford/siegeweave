@@ -164,9 +164,9 @@ class MatchVariables(
         return when {
             !ship.alive || sim.finished -> ContextAction.NONE
             ship.cargo != 0 -> ContextAction.DROP
-            input.buildType >= 0 -> ContextAction.BUILD
             sim.oreInReach(ship) != null -> ContextAction.GRAB
             sim.relayInReach(ship) -> ContextAction.SWITCH
+            input.buildType >= 0 -> ContextAction.BUILD
             else -> ContextAction.NONE
         }
     }

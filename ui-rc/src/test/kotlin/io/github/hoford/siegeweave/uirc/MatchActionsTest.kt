@@ -3,6 +3,7 @@ package io.github.hoford.siegeweave.uirc
 import io.github.hoford.siegeweave.content.ContentLoader
 import io.github.hoford.siegeweave.sim.Deploy
 import io.github.hoford.siegeweave.sim.MatchSetup
+import io.github.hoford.siegeweave.sim.Move
 import io.github.hoford.siegeweave.sim.Simulation
 import io.github.hoford.siegeweave.sim.Tether
 import io.github.hoford.siegeweave.sim.Upgrade
@@ -83,5 +84,38 @@ class MatchActionsTest {
         v.read(input)
         assertTrue(v.bottomDocument.startsWith("card_"))
         assertEquals(null, v.resultDocument)
+    }
+
+    @Test
+    fun grabAndDropWorkWithoutLeavingBuildMode() {
+        val vars = MatchVariables(sim, 0)
+        input.buildType = content.catalog.structure("barrier")
+        val ship = sim.ships[0]
+        while (sim.tick < 2400 && sim.oreInReach(ship) == null) {
+            val ore = sim.ores.firstOrNull { it.fallTicks == 0 }
+            if (ore == null) {
+                sim.step()
+            } else {
+                val dx = ore.x - ship.x
+                val dy = ore.y - ship.y
+                val extent = maxOf(kotlin.math.abs(dx), kotlin.math.abs(dy), 1)
+                sim.step(listOf(Move(0, dx * Move.MAX / extent, dy * Move.MAX / extent)))
+            }
+        }
+        vars.read(input)
+        val rock = requireNotNull(sim.oreInReach(ship))
+        val distance =
+            io.github.hoford.siegeweave.sim.Fx
+                .dist(rock.x - ship.x, rock.y - ship.y)
+        assertTrue(distance > sim.rules.tetherRadius && distance <= sim.rules.tetherRadius * 3 / 2)
+        assertEquals(ContextAction.GRAB, vars.context)
+        assertEquals(MatchAction.None, tap("drop"))
+        sim.step(listOf(Tether(0), Move(0, 0, 0)))
+        vars.read(input)
+        assertEquals(ContextAction.DROP, vars.context)
+        assertEquals(MatchAction.None, tap("grab"))
+        assertEquals(MatchAction.Submit(Tether(0)), tap("drop"))
+        assertEquals(MatchAction.BuildHere, tap("build"))
+        assertTrue(input.buildType >= 0)
     }
 }

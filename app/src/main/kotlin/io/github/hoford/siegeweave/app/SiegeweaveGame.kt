@@ -71,6 +71,7 @@ class MatchFrame(
     val values: FloatArray,
     val bottomDocument: String,
     val context: ContextAction,
+    val building: Boolean,
     /** The results document once the match is over. */
     val resultDocument: String?,
     val won: Boolean,
@@ -163,6 +164,10 @@ class SiegeweaveGame(
     private val sounds = SoundBoard()
     private var match: Match? = null
     private var showFps = false
+    private var autoGrab = true
+    private var largeStick = false
+    private var sensitive = false
+    private var previewMission = 0
     private var particles = true
 
     // Two-phone play. The link lives here so the protocol runs on the thread that steps the simulation.
@@ -200,7 +205,13 @@ class SiegeweaveGame(
         val runner = MatchRunner(sim, emptyList(), LocalSession())
         val screen = MatchScreen(assets, runner, SimConfig.HOST_SEAT, previewInsets, preview = true)
         screen.characters = stage
+        previewMission = mission
+        screen.onSketch = { x, y, start -> coop?.sketch(Message.Sketch(mission, x, y, start)) }
         show(screen)
+    }
+
+    fun editPlan(clear: Boolean) {
+        (screen as? MatchScreen)?.editPlan(clear)
     }
 
     fun startMatch(request: MatchRequest) {
@@ -234,6 +245,9 @@ class SiegeweaveGame(
         screen.pilot.enabled = !request.autoplay
         screen.characters = stage
         screen.particles = particles
+        screen.autoGrab = autoGrab
+        screen.largeStick = largeStick
+        screen.sensitive = sensitive
         val input = MatchUiInput(content.catalog.units.size)
         input.hasNext = request.mission < content.missions.size
         input.solo = !coop
@@ -361,7 +375,16 @@ class SiegeweaveGame(
         showFps: Boolean,
         particles: Boolean,
         sound: Boolean,
+        autoGrab: Boolean,
+        largeStick: Boolean,
+        sensitive: Boolean,
     ) {
+        this.autoGrab = autoGrab
+        this.largeStick = largeStick
+        this.sensitive = sensitive
+        match?.screen?.autoGrab = autoGrab
+        match?.screen?.largeStick = largeStick
+        match?.screen?.sensitive = sensitive
         sounds.on = sound
         this.showFps = showFps
         this.particles = particles
@@ -442,6 +465,16 @@ class SiegeweaveGame(
             CoopLink.Stage.LOBBY -> {
                 // The host took both phones back to the lobby.
                 if (match?.coop == true) preview(link.localLobby.mission)
+                if (previewMission == link.localLobby.mission && screen is MatchScreen) {
+                    while (true) {
+                        val point = link.takeSketch() ?: break
+                        if (point.mission ==
+                            previewMission
+                        ) {
+                            (screen as MatchScreen).receivePlan(point.x, point.y, point.start)
+                        }
+                    }
+                }
                 if (link.host && link.bothReady && link.localLobby.mission in 1..content.missions.size) {
                     beginCoopMatch(link, link.start(System.nanoTime()))
                 }
@@ -630,6 +663,7 @@ class SiegeweaveGame(
                 v.values.copyOf(),
                 v.bottomDocument,
                 v.context,
+                m.input.buildType >= 0 && v.context != ContextAction.NONE,
                 v.resultDocument,
                 v.won,
                 screen.hint,

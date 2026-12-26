@@ -37,7 +37,33 @@ class Pilot(
 
     /** The stick, each way -1 to 1. */
     var stickX: Float = 0f
+        private set
     var stickY: Float = 0f
+        private set
+
+    fun releaseStick() {
+        stickX = 0f
+        stickY = 0f
+    }
+
+    internal fun steer(
+        dx: Float,
+        dy: Float,
+        reach: Float,
+        first: Boolean,
+    ): Boolean {
+        val distance = kotlin.math.sqrt(dx * dx + dy * dy)
+        if (distance <= reach * 0.22f) {
+            releaseStick()
+            return false
+        }
+        // Manual flight supersedes old destinations, but keep orders painted with a second finger.
+        if (first) list.removeAll { it.sentUntil < 0 }
+        val extent = maxOf(distance, reach)
+        stickX = dx / extent
+        stickY = dy / extent
+        return true
+    }
 
     private var lastDx = 0
     private var lastDy = 0
@@ -62,6 +88,7 @@ class Pilot(
         val ship = sim.ships[seat]
         if (!ship.alive) {
             list.clear()
+            releaseStick()
             // The simulation stops a lost ship; the stick must be sent again when it is back.
             lastDx = 0
             lastDy = 0

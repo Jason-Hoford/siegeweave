@@ -75,6 +75,14 @@ class GameUi(
             bottom = layout.bottomBar + layout.actionHeight + 3 * EDGE,
             end = EDGE,
         )
+    private val buildShortcut =
+        panel(
+            layout.actionWidth,
+            layout.actionHeight,
+            Gravity.BOTTOM or Gravity.END,
+            bottom = layout.bottomBar + layout.actionHeight + 3 * EDGE,
+            end = layout.actionWidth + 2 * EDGE,
+        )
     private val hint =
         panel(
             layout.hintWidth,
@@ -96,6 +104,7 @@ class GameUi(
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             root.addView(this, FrameLayout.LayoutParams(MATCH, MATCH))
         }
+    private val planner = panel(MATCH, 44, Gravity.TOP, start = layout.sideCard)
     private val full = panel(MATCH, MATCH, Gravity.TOP)
 
     /** The game. Set once, before [start]. */
@@ -106,6 +115,7 @@ class GameUi(
     private var mission = 1
     private var difficulty = "normal"
     private var paused = false
+    private var guide: String? = null
     private var settingsOpen = false
     private var result: String? = null
     private var matchId = 0
@@ -312,6 +322,7 @@ class GameUi(
                     difficulty = frame.difficulty
                 }
                 paused = frame.paused
+                if (!paused) guide = null
             }
         }
         refresh()
@@ -369,6 +380,8 @@ class GameUi(
         result = null
         hint.visibility = View.GONE
         context.visibility = View.GONE
+        buildShortcut.visibility = View.GONE
+        guide = null
     }
 
     private fun setPaused(value: Boolean) {
@@ -388,6 +401,7 @@ class GameUi(
     fun back(): Boolean {
         when {
             notice != null -> notice = null
+            guide != null -> guide = null
             settingsOpen -> settingsOpen = false
             screen == Screen.COOP_CONNECT || screen == Screen.COOP_LOBBY -> return true.also { endCoop() }
             coopActive && result != null -> return true.also { endCoop() }
@@ -410,6 +424,12 @@ class GameUi(
                 notice = null
                 refresh()
             }
+            return
+        }
+        if ((name == "undo_plan" || name == "clear_plan") &&
+            (screen == Screen.BRIEFING || screen == Screen.COOP_LOBBY)
+        ) {
+            game { editPlan(name == "clear_plan") }
             return
         }
         if (coopActive && !settingsOpen) {
@@ -453,6 +473,10 @@ class GameUi(
             "play" -> {
                 showMissions()
                 return
+            }
+
+            "guide" -> {
+                if (value in listOf("units", "structures", "controls")) guide = "guide_$value"
             }
 
             "settings" -> {
@@ -557,6 +581,8 @@ class GameUi(
                 Screen.COOP_LOBBY -> "lobby_coop"
                 else -> null
             }
+        visible(planner, card != null)
+        if (card != null) docs.show(planner, if (screen == Screen.COOP_LOBBY) "plan_duo" else "plan_solo")
         visible(side, card != null)
         if (card != null) {
             docs.show(side, card)
@@ -578,6 +604,7 @@ class GameUi(
                 screen == Screen.COOP_CONNECT -> if (coopHost) "connect_host" else "connect_join"
                 inMatch && coopActive && frame != null && !frame.linked && result == null -> "reconnect"
                 inMatch && result != null -> result
+                guide != null -> guide
                 inMatch && paused -> "pause"
                 screen == Screen.MISSIONS -> "missions"
                 screen == Screen.TITLE -> "title"
@@ -620,8 +647,11 @@ class GameUi(
     private fun apply(frame: MatchFrame) {
         if (screen != Screen.MATCH || frame.matchId != matchId) return
         showBottom(frame)
-        visible(context, frame.context != ContextAction.NONE)
-        if (frame.context != ContextAction.NONE) docs.show(context, frame.context.id)
+        val contextual = frame.context != ContextAction.NONE && frame.context != ContextAction.BUILD
+        visible(context, contextual)
+        if (contextual) docs.show(context, frame.context.id)
+        visible(buildShortcut, frame.building)
+        if (frame.building) docs.show(buildShortcut, "build")
         // Some refusals cannot be caused by a player and have no words.
         val words = "hint_${frame.hint}"
         visible(hint, docs.has(words))
@@ -673,18 +703,26 @@ class GameUi(
             val up = (layout.bottomBar - height) * density
             launch.translationY = up
             context.translationY = up
+            buildShortcut.translationY = up
         }
     }
 
     // ---- Small things -------------------------------------------------------------------------------------
 
-    private fun setting(key: String): Boolean = prefs.getBoolean(key, key == "particles" || key == "sound")
+    private fun setting(key: String): Boolean =
+        prefs.getBoolean(
+            key,
+            key == "particles" || key == "sound" || key == "autoGrab",
+        )
 
     private fun applySettings() {
         val fps = setting("fps")
         val particles = setting("particles")
         val sound = setting("sound")
-        game { applySettings(fps, particles, sound) }
+        val grab = setting("autoGrab")
+        val large = setting("largeStick")
+        val sensitive = setting("sensitive")
+        game { applySettings(fps, particles, sound, grab, large, sensitive) }
     }
 
     private inline fun game(crossinline call: SiegeweaveGame.() -> Unit) {

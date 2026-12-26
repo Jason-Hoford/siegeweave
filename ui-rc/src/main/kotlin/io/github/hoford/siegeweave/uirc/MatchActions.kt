@@ -74,7 +74,13 @@ object MatchActions {
             }
 
             "grab", "drop" -> {
-                MatchAction.Submit(Tether(seat))
+                if ((name == "drop") ==
+                    (sim.ships[seat].cargo != 0)
+                ) {
+                    MatchAction.Submit(Tether(seat))
+                } else {
+                    MatchAction.None
+                }
             }
 
             "switch" -> {

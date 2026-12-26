@@ -142,7 +142,9 @@ class Simulation(
     /** The mineral [ship] could pick up now, or null. */
     fun oreInReach(ship: Ship): Ore? {
         var best: Ore? = null
-        var bestDistance = square(rules.tetherRadius)
+        // More leeway for human pilots, without extending relay or rival reach.
+        val reach = if (ship.team == SimConfig.RIVALS) rules.tetherRadius else rules.tetherRadius * 3 / 2
+        var bestDistance = square(reach)
         for (ore in oreList) {
             if (ore.carrier >= 0 || ore.fallTicks > 0) continue
             val d = Fx.dist2(ore.x - ship.x, ore.y - ship.y)
@@ -567,7 +569,15 @@ class Simulation(
             }
             // From here the mineral is the refinery's: it leaves the field, so it can only ever pay once.
             if (s.queued == 0) s.refineTicks = rules.refineTicks
-            s.queue[s.queued++] = share(ore.value, s.stats.yieldMilli)
+            val value = share(ore.value, s.stats.yieldMilli)
+            val yieldFactor =
+                when {
+                    ship.team != SimConfig.RIVALS -> 1000
+                    setup.difficulty.id == "easy" -> 500
+                    setup.difficulty.id == "normal" -> 850
+                    else -> 950
+                }
+            s.queue[s.queued++] = share(value, yieldFactor)
             oreList.remove(ore)
             ship.cargo = 0
             stats[ship.team].oreDelivered++

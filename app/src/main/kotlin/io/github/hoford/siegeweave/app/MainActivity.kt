@@ -64,7 +64,7 @@ class MainActivity : AndroidApplication() {
         val density = resources.displayMetrics.density
         val matchInsets =
             Insets(top = docs.layout.topBar * density, bottom = (docs.layout.bottomBar + BOTTOM_GAP) * density)
-        val previewInsets = Insets(left = docs.layout.sideCard * density)
+        val previewInsets = Insets(top = 46f * density, left = docs.layout.sideCard * density)
         ui = GameUi(this, content, docs, getSharedPreferences("settings", MODE_PRIVATE), ::withBluetooth)
         val version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         // Cores, ships and minerals are live RemoteCompose documents over the map. Structures and units are

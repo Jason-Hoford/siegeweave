@@ -321,6 +321,84 @@ const bar = (children) =>
   });
 
 /** What can be built in a mission: one slot each, in catalog order. */
+const roles = {
+  skimmer: "Rush", bulwark: "Tank", breaker: "Breach", wisp: "Fly", disruptor: "Jam", aegis: "Shield",
+  barrier: "Block", sentinel: "Guard", scatter: "Splash", lance: "Snipe", drag_field: "Slow",
+  interceptor: "Anti-air", fabricator: "Train", refinery: "Income",
+};
+
+const tactics = {
+  skimmer: "Fast ground runner. Send a group through gaps.",
+  bulwark: "Slow and tough. Lead with it to draw fire.",
+  breaker: "Hits blocking walls for 45 damage every second.",
+  wisp: "Flies over walls. Watch for Interceptors.",
+  disruptor: "Jams nearby turrets for 1.5s every 4s.",
+  aegis: "Nearby allies take 40% less damage. Does not stack.",
+  barrier: "Blocks ground routes. Breakers can tear it down.",
+  sentinel: "Targets ground troops and ships. Upgrade for air.",
+  scatter: "Splash damage hits groups on the ground.",
+  lance: "Long-range shots against heavy ground troops.",
+  drag_field: "Slows enemies so guns have more time to fire.",
+  interceptor: "Targets flying troops and enemy ships.",
+  fabricator: "Builds reserves. Tap it to change the troop type.",
+  refinery: "Processes minerals into Flux for construction.",
+};
+
+const matchups = {
+  skimmer: ["Open paths, slow guns", "Scatter, Drag Fields"],
+  bulwark: ["Light fire, front lines", "Lance, stacked guns"],
+  breaker: ["Walls, long detours", "Drag + Sentinels"],
+  wisp: ["Walls, ground guns", "Interceptor, All-sky"],
+  disruptor: ["Turret clusters", "Spread-out guns"],
+  aegis: ["Sustained fire on allies", "Isolation, focus fire"],
+  barrier: ["Ground rushes", "Breakers, Wisps"],
+  sentinel: ["Singles, ships", "Swarms, early air"],
+  scatter: ["Tight ground packs", "Air, spaced tanks"],
+  lance: ["Tanks, Breakers", "Swarms, air"],
+  drag_field: ["Fast ground troops", "Air, drilling in place"],
+  interceptor: ["Wisps, ships", "Ground troops"],
+  fabricator: ["Building reserves", "Exposed positions"],
+  refinery: ["Ore-rich areas", "Long tow routes"],
+};
+
+function fieldGuide(mode) {
+  const d = new Doc('guide_' + mode, 800, 360);
+  const tabs = ["units", "structures", "controls"];
+  const head = row([
+    bold("FIELD GUIDE", 19), gap(28),
+    ...tabs.flatMap((id) => [button(id.toUpperCase(), "guide", { value: id, width: 126, height: 38, size: 12, color: mode === id ? C.accent : C.bar }), gap(8)]),
+    gap(20), button("BACK", "back", { width: 106, height: 38, size: 12 }),
+  ]);
+  const controls = [
+    ["skimmer", "Fly", "Drag on the left. Return to center or lift to stop.", "Steering cancels pending build destinations."],
+    ["barrier", "Build", "Pick a structure and tap a tile. Drag to queue more.", "Tap the same slot again to cancel the queue."],
+    ["ic_grab", "Grab", "Fly within 2.4 tiles of landed ore to auto-grab.", "Turn it off in Settings to use GRAB manually."],
+    ["refinery", "Deliver", "Tow ore to a friendly refinery to unload automatically.", "After DROP, leave the ore to reset auto-grab."],
+    ["fabricator", "Train", "Tap your Fabricator and choose a troop.", "Production adds troops to your reserve."],
+    ["bulwark", "Launch", "Tap LAUNCH to choose troops from your reserve.", "Check the available counts before sending a wave."],
+  ];
+  const compact = mode === "structures";
+  const data = mode === "controls" ? controls : (compact ? structures : units).map((item) => [
+    item.id, item.name + "  /  " + roles[item.id], tactics[item.id],
+    compact ? item.tiers[0].cost + " Flux" :
+      item.hp + " HP    /    " + item.impact + " core damage    /    " + item.production + "s to train",
+  ]);
+  const card = ([id, name, tip, detail]) => row([
+    picture(id, compact ? 38 : 44), gap(8),
+    column([
+      row([bold(name, 14, C.cyan), ...(compact ? [gap(14), bold(detail, 11, C.amber)] : [])]),
+      vgap(2), text(tip, 10),
+      ...(mode === "controls" ? [] : [
+        vgap(2), row([bold("GOOD  ", 9, C.cyan), text(matchups[id][0], 10), gap(10), bold("WEAK  ", 9, C.amber), text(matchups[id][1], 10)]),
+      ]),
+      ...(compact ? [] : [vgap(3), text(detail, 10, C.soft)]),
+    ]),
+  ], { modifiers: [{ width: 372 }, { height: compact ? 60 : 82 }, { background: C.card }, { padding: 8 }] });
+  const rows = [];
+  for (let i = 0; i < data.length; i += 2) rows.push(vgap(8), row([card(data[i]), gap(8), card(data[i + 1])]));
+  add(d, fullScreen([head, ...rows], "#ED061121"));
+}
+
 function palette(m) {
   const list = allowed(structures, m.structures);
   const d = new Doc(`palette_${pad2(m.number)}`, list.length * (LAYOUT.slotWidth + LAYOUT.slotGap) + 2 * LAYOUT.barPadding, LAYOUT.bottomBar);
@@ -333,7 +411,7 @@ function palette(m) {
           width: LAYOUT.slotWidth,
           height: 56,
           describe: s.name,
-          sub: column([picture(s.id, 27), bold(s.name, 9), num(String(s.tiers[0].cost), 11, C.cyan)], { horizontalAlignment: "center" }),
+          sub: column([picture(s.id, 19), bold(s.name, 9), text(roles[s.id], 9, C.soft), num(String(s.tiers[0].cost), 11, C.cyan)], { horizontalAlignment: "center" }),
           dim: d.v(`dim_${s.id}`),
           mark: d.v(`build_${s.id}`),
         }),
@@ -407,7 +485,7 @@ function structureCard(s) {
         height: 54,
         describe: u.name,
         mark: d.v(`makes_${u.id}`),
-        sub: row([picture(u.id, 34), column([text(u.name, 9), text(`${u.production}s`, 10, C.soft)])]),
+        sub: row([picture(u.id, 23), column([text(u.name, 9), text(roles[u.id], 9, C.cyan), text(`${u.production}s`, 10, C.soft)])]),
       }),
     ),
   );
@@ -434,7 +512,7 @@ function army(m) {
           height: 56,
           describe: u.name,
           mark: d.v(`takes_${u.id}`, 1),
-          sub: column([picture(u.id, 27), bold(u.name, 9), num(d.v(`has_${u.id}`), 11, C.cyan)], { horizontalAlignment: "center" }),
+          sub: column([picture(u.id, 19), bold(u.name, 9), text(roles[u.id], 9, C.soft), num(d.v(`has_${u.id}`), 11, C.cyan)], { horizontalAlignment: "center" }),
         }),
         gap(4),
       ]),
@@ -486,10 +564,10 @@ const HINTS = {
   surge: "Flux surge: minerals pay more and fabricators run faster",
   overload: "Both cores are overloading. Finish it",
   stall: "Waiting for your partner's phone",
-  build_mode: "Tap or drag on the map to build. Tap the slot again to stop",
-  first_ore: "Fly over a fallen mineral and tap GRAB",
+  build_mode: "Tap a tile to build. GRAB still works near ore",
+  first_ore: "Fly near landed ore. Auto-grab is in Settings",
   first_tow: "Tow it to your refinery",
-  first_reserve: "Units are in reserve. Tap LAUNCH when you have enough",
+  first_reserve: "Tap LAUNCH for troops or PAUSE for the Field Guide",
 };
 
 function hint(id, message) {
@@ -529,7 +607,8 @@ function title() {
     vgap(7),
     text("Two phones  /  Wi-Fi or Bluetooth", 11, C.soft),
     vgap(10),
-    button("SETTINGS", "settings", { glyph: "settings", width: 278, height: 36, size: 12, color: "#B518304B" }),
+    row([button("FIELD GUIDE", "guide", { value: "units", width: 135, height: 36, size: 12 }), gap(8),
+      button("SETTINGS", "settings", { glyph: "settings", width: 135, height: 36, size: 12, color: "#B518304B" })]),
   ], {
     horizontalAlignment: "center",
     verticalAlignment: "center",
@@ -694,7 +773,7 @@ function lobbyCoop() {
       row([bold("CO-OP LOBBY", 19), stretch(), text("PING ", 10, C.soft), num(d.v("rtt"), 12), text(" ms", 10, C.soft)], {
         modifiers: [{ width: inner }],
       }),
-      text("One team: you share Flux, reserve and core.", 11, C.soft),
+      text("Shared Flux and core. Rival earns more than in solo.", 11, C.soft),
       vgap(8),
       row([
         button("<", "mission_prev", { width: 44, height: 38, dim: guest }),
@@ -805,6 +884,7 @@ function pause() {
       showWide(d.v("leader", 1), 160, 44, row([gap(10), button("RESTART", "retry", { width: 150 })])),
     ]),
     vgap(10),
+    button("FIELD GUIDE", "guide", { value: "units", width: 310 }), vgap(10),
     row([button("SETTINGS", "settings", { width: 150 }), gap(10), button("QUIT", "quit", { width: 150, color: C.danger })]),
   ]);
 }
@@ -853,7 +933,19 @@ function results(id, [heading, color]) {
 }
 
 /** Settings the app keeps. `id` is the key the host stores and the value of the `toggle` action. */
+function planBar(duo) {
+  const d = new Doc(duo ? "plan_duo" : "plan_solo", 460, 44);
+  add(d, row([
+    gap(10), column([bold("DRAW ON MAP", 12, C.cyan), text(duo ? "Partner in gold" : "Plan before start", 10, duo ? C.amber : C.soft)]),
+    stretch(), button("UNDO", "undo_plan", {width: 67, height: 36, size: 11}), gap(6),
+    button("CLEAR MINE", "clear_plan", {width: 90, height: 36, size: 11}), gap(6),
+  ], { modifiers: ["fillMaxSize", {background: C.bar}] }));
+}
+
 const SETTINGS = [
+  { id: "autoGrab", label: "Auto-grab ore" },
+  { id: "largeStick", label: "Larger joystick" },
+  { id: "sensitive", label: "Sensitive steering" },
   { id: "fps", label: "Show frame rate" },
   { id: "particles", label: "Particle effects" },
   { id: "sound", label: "Sound effects" },
@@ -862,12 +954,11 @@ const SETTINGS = [
 
 function settings() {
   const d = new Doc("settings", 800, 360);
-  const rows = SETTINGS.flatMap((s) => {
+  const toggle = (s) => {
     const on = d.v(`set_${s.id}`);
-    return [
-      row(
+    return row(
         [
-          { box: { modifiers: [{ width: 222 }], horizontalAlignment: "start", children: [text(s.label, 14)] } },
+          { box: { modifiers: [{ width: 202 }], horizontalAlignment: "start", children: [text(s.label, 13)] } },
           button("", "toggle", {
             value: s.id,
             describe: s.label,
@@ -876,11 +967,11 @@ function settings() {
             sub: row([showWide(on, 24, 18, bold("ON", 13, C.cyan)), showWide(`(1 - ${on})`, 30, 18, bold("OFF", 13, C.soft))]),
           }),
         ],
-        { modifiers: [{ width: 300 }] },
-      ),
-      vgap(8),
-    ];
-  });
+        { modifiers: [{ width: 276 }] },
+      );
+  };
+  const group = (name, entries) => column([bold(name, 13, C.cyan), vgap(6), ...entries.flatMap((s) => [toggle(s), vgap(5)])]);
+  const rows = [row([group("CONTROLS", SETTINGS.slice(0,3)), gap(24), group("SOUND & DISPLAY", SETTINGS.slice(3))])];
   dialog(d, [row([symbol("settings", 20), gap(9), bold("SETTINGS", 22)]), vgap(14), ...rows, vgap(6), button("BACK", "back", { width: 140, color: C.accent })]);
 }
 
@@ -894,6 +985,9 @@ for (const [id, label] of Object.entries(ACTIONS)) thumbButton(id, label, `ic_${
 thumbButton("army", "LAUNCH", "ic_launch", C.accent, (d) => num(d.v("reserve"), 14, C.cyan));
 for (const [id, message] of Object.entries(HINTS)) hint(id, message);
 title();
+planBar(true);
+planBar(false);
+for (const mode of ["units", "structures", "controls"]) fieldGuide(mode);
 missionSelect();
 for (const m of missions) briefing(m);
 lobbyCoop();

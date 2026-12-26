@@ -1,8 +1,35 @@
 # Siegeweave Forge
 
-**[Download the Android APK (4.9 MB)](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-2/Siegeweave-Forge.apk)** · [Watch the 20-second comparison](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-1/Before-and-after.mp4) · [Gameplay at normal speed](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-1/Real-Time.mp4)
+**[Download the Android APK (5 MB)](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-4/Siegeweave-Forge-4.apk)** · [Watch the 20-second comparison](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-1/Before-and-after.mp4) · [Gameplay at normal speed](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-1/Real-Time.mp4)
 
-## Play together · build 2
+## Forge 4 · Plan together
+
+**Both phones need Forge 4.** Install the APK above over the earlier Forge test build. The game keeps your campaign progress on the host phone. Earlier versions cannot share the drawing board.
+
+**Draw before Ready.** In the solo briefing or co-op lobby, drag directly on the map. Your routes appear in teal and your partner’s in gold. Tap to mark a spot. Undo removes your last stroke. Clear Mine leaves your partner’s marks intact. Plans are temporary and disappear when you start or switch maps.
+
+![Sketching a route in Counterstrike before starting](docs/forge/plan.png)
+
+![Draw a route before starting Counterstrike](docs/forge/plan.png)
+
+**Fly near landed ore.** Auto-grab starts on and works with a structure selected. The pickup radius grew from 1.6 to 2.4 tiles. Tow ore to a friendly refinery with space. After Drop, leave the cluster before flying back to pick it up again. For manual control turn off Auto-grab in Settings. Grab and Build have separate buttons.
+
+**Adjust steering.** Settings now offers a larger joystick and higher sensitivity. The stick stays anchored while you drag. Steering cancels older unsent build destinations. Tapping the idle joystick no longer queues a building under your finger.
+
+**Check the Field Guide** from the title screen or Pause. All six troops and eight structures have strengths and weaknesses. Combat animations and troop damage are unchanged.
+
+![Troop matchups](docs/forge/field-guide.png)
+
+### Stuck on Counterstrike?
+
+You start with a refinery. On co-op Normal the Raider now starts with about 74% of your shared starting Flux and earns the same proportion of your passive income, down from 125%. Co-op still gives the rival more resources than solo on every difficulty.
+
+Try putting one player on ore duty while the other covers the lane with Sentinels. Leave a short gap in the barriers and put the Drag Field just ahead of it. A Drag Field slows the approach. Once a Breaker starts drilling, it keeps its full attack speed.
+
+[Campaign balance tests across all seven missions](docs/FORGE4-PLAYTEST.md) · [Structure matchups](docs/forge/structures.png) · [Controls screenshot](docs/forge/controls.png)
+
+## Play together
+
 
 Install the same APK on both phones. Choose **Host Game** on one and **Join Game** on the other. Start with **Wi-Fi** on the same trusted home network. Tap the room with the matching number, compare the six digits and accept on the host. If the list is empty, enter the address shown on the host, including the port.
 
@@ -18,7 +45,7 @@ This visual fork of [hoford’s Siegeweave](https://github.com/hoford/siegeweave
 Open the APK on Android 8 or newer, then choose **Siegeweave Forge → Play Solo → First Outpost** in landscape.
 This development-signed playtest installs alongside the original with separate progress.
 
-[Release and checksum](https://github.com/Jason-Hoford/siegeweave/releases/tag/forge-v0.0.1-2) · [Screenshots, build instructions and test notes](FORGE.md)
+[Release and checksum](https://github.com/Jason-Hoford/siegeweave/releases/tag/forge-v0.0.1-4) · [Screenshots, build instructions and test notes](FORGE.md)
 
 ![Forge running First Outpost on Android](docs/forge/outpost.webp)
 

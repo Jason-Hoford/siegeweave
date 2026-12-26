@@ -59,9 +59,37 @@ class MatchScreen(
         } else {
             WorldCamera(sim.map.width, sim.map.height, TILES_HIGH, MARGIN_TILES, TILES_WIDE)
         }
+    var onSketch: ((Int, Int, Boolean) -> Unit)? = null
+    private val plan =
+        if (preview) {
+            BattlePlan(
+                camera,
+                sim.map.width,
+                sim.map.height,
+            ) { x, y, start -> onSketch?.invoke(x, y, start) }
+        } else {
+            null
+        }
+
+    fun editPlan(clear: Boolean) {
+        plan?.edit(clear)
+    }
+
+    fun receivePlan(
+        x: Int,
+        y: Int,
+        start: Boolean,
+    ) {
+        plan?.partner?.add(x, y, start)
+    }
+
     private val effects = Effects()
     private val overlay = Overlay()
     private val projection = Matrix4()
+    var largeStick = false
+    var sensitive = false
+    var autoGrab = true
+    private val stickSize get() = if (largeStick) 58f else STICK_DP
     private val dp = assets.dp
 
     val pilot = Pilot(seat, runner::submit)
@@ -73,6 +101,7 @@ class MatchScreen(
     var buildType: Int
         get() = overlay.buildType
         set(value) {
+            if (value != overlay.buildType) touch.cancelPlacement()
             overlay.buildType = value
             overlay.ghostX = -1
             if (value >= 0) overlay.selected = 0 else pilot.clearOrders()
@@ -86,6 +115,10 @@ class MatchScreen(
 
     /** Stops the simulation clock; the world stays drawn. */
     var paused: Boolean = false
+        set(value) {
+            if (value && !field) touch.reset()
+            field = value
+        }
 
     /** False to skip particle bursts (a setting). Beams stay. */
     var particles: Boolean = true
@@ -116,17 +149,25 @@ class MatchScreen(
     private val pacing = FrameWindow()
 
     init {
-        runner.beforeTick = { pilot.update(it) }
+        runner.beforeTick = {
+            if (!preview && pilot.enabled) collect(it)
+            pilot.update(it)
+        }
         runner.onTick = ::tick
     }
 
     override fun show() {
-        if (!preview) Gdx.input.inputProcessor = touch
+        Gdx.input.inputProcessor = plan ?: touch
         resize(Gdx.graphics.width, Gdx.graphics.height)
         camera.follow(runner.shipX(seat), runner.shipY(seat), 1f)
     }
 
+    override fun pause() {
+        touch.reset()
+    }
+
     override fun hide() {
+        touch.reset()
         world.stage?.clear()
         Gdx.input.inputProcessor = null
     }
@@ -143,6 +184,7 @@ class MatchScreen(
         width: Int,
         height: Int,
     ) {
+        touch.reset()
         this.width = width.toFloat()
         this.height = height.toFloat()
         camera.resize(this.width, this.height, insets.top, insets.bottom, insets.left)
@@ -174,6 +216,7 @@ class MatchScreen(
             )
         }
         world.draw(runner, camera, effects, overlay, delta, particles)
+        plan?.draw(assets)
         drawMarks(delta)
         if (!preview) {
             world.miniMap(width - 8f * dp, height - insets.top - 6f * dp, scale, camera)
@@ -294,6 +337,19 @@ class MatchScreen(
         private val role = IntArray(POINTERS)
         private val held = FloatArray(POINTERS)
         private var pinch = 0f
+        private val steered = BooleanArray(POINTERS)
+
+        fun cancelPlacement() {
+            for (i in role.indices) if (role[i] == PAINT || role[i] == PRESS) role[i] = DONE
+            placing = -1
+        }
+
+        fun reset() {
+            role.fill(FREE)
+            placing = -1
+            pinch = 0f
+            pilot.releaseStick()
+        }
 
         /** Where a finger is placing something, in screen pixels, or -1. */
         var placing = -1
@@ -308,7 +364,9 @@ class MatchScreen(
             pointer: Int,
             button: Int,
         ): Boolean {
-            if (pointer >= POINTERS) return false
+            if (pointer >= POINTERS || paused || sim.finished || preview) return false
+            if (role[pointer] != FREE) lift(pointer, false)
+            steered[pointer] = false
             x[pointer] = screenX.toFloat()
             y[pointer] = screenY.toFloat()
             downX[pointer] = x[pointer]
@@ -358,6 +416,7 @@ class MatchScreen(
                 }
 
                 PAINT -> {
+                    if (buildType < 0) return false
                     place(x[pointer], y[pointer], quiet = true)
                 }
 
@@ -392,13 +451,12 @@ class MatchScreen(
             val was = role[pointer]
             role[pointer] = FREE
             if (placing == pointer) placing = -1
-            if (was == STICK) {
-                pilot.stickX = 0f
-                pilot.stickY = 0f
-            }
-            // A quick touch that never moved is a tap, on the stick's side too.
+            if (was == STICK) pilot.releaseStick()
+            // An untouched map tile on the left is still tappable outside the stick.
+            val onStick = distance(downX[pointer] - width * 0.13f, downY[pointer] - height * 0.74f) <= stickSize * dp
+            val mapTap = was == PRESS || (was == STICK && !onStick && !steered[pointer])
             val still = distance(x[pointer] - downX[pointer], y[pointer] - downY[pointer]) <= SLOP_DP * dp
-            if (tapped && still && held[pointer] < TAP_SECONDS && (was == PRESS || was == STICK)) {
+            if (tapped && still && held[pointer] < TAP_SECONDS && mapTap) {
                 tap(x[pointer], y[pointer])
             }
             if (was == PINCH) for (i in 0 until POINTERS) if (role[i] == PINCH) role[i] = LOOK
@@ -408,6 +466,10 @@ class MatchScreen(
         fun update(delta: Float) {
             for (i in 0 until POINTERS) {
                 if (role[i] == FREE) continue
+                if (!Gdx.input.isTouched(i)) {
+                    lift(i, false)
+                    continue
+                }
                 val before = held[i]
                 held[i] += delta
                 if (role[i] == PRESS && before < HOLD_SECONDS && held[i] >= HOLD_SECONDS && buildType < 0) {
@@ -423,21 +485,11 @@ class MatchScreen(
         private fun steer(pointer: Int) {
             val dx = x[pointer] - downX[pointer]
             val dy = y[pointer] - downY[pointer]
-            val d = distance(dx, dy)
-            val reach = STICK_DP * dp
-            if (d < reach * DEAD_ZONE) {
-                pilot.stickX = 0f
-                pilot.stickY = 0f
-                return
+            // Anchor the origin even on long swipes. Coming back to center always stops.
+            if (pilot.steer(dx, dy, stickSize * dp * (if (sensitive) 0.72f else 1f), !steered[pointer])) {
+                steered[pointer] =
+                    true
             }
-            // The base trails a thumb that goes past the rim, so turning back answers at once.
-            if (d > reach) {
-                downX[pointer] += dx * (1f - reach / d)
-                downY[pointer] += dy * (1f - reach / d)
-            }
-            val strength = minOf(1f, d / reach) / d
-            pilot.stickX = dx * strength
-            pilot.stickY = dy * strength
         }
 
         private fun spread(): Float {
@@ -450,7 +502,7 @@ class MatchScreen(
             val i = role.indexOf(STICK)
             val bx = if (i >= 0) downX[i] else width * 0.13f
             val by = height - if (i >= 0) downY[i] else height * 0.74f
-            val r = STICK_DP * dp
+            val r = stickSize * dp
             val held = i >= 0
             assets.tint(0x04132A, if (held) 0.52f else 0.3f)
             assets.disc(bx, by, r)
@@ -550,13 +602,42 @@ class MatchScreen(
         overlay.selected = 0
     }
 
+    private var tetherTick = -1
+    private val pickup = PickupAssist()
+
+    private fun collect(state: Simulation) {
+        val ship = state.ships[seat]
+        if (!autoGrab || !ship.alive || ship.cargo != 0 || state.tick <= tetherTick) return
+        val ore = state.oreInReach(ship)
+        if (pickup.approach(ore?.id)) {
+            // Keep an intentional build route intact while collecting in passing.
+            tetherTick =
+                runner.submit(
+                    io.github.hoford.siegeweave.sim
+                        .Tether(seat),
+                )
+        }
+    }
+
     /** Sends one of this player's commands to the simulation. */
     fun submit(command: Command) {
-        runner.submit(command)
+        if (command is io.github.hoford.siegeweave.sim.Tether) {
+            // Tether toggles cargo. Repeated taps before a network tick must not undo the grab.
+            if (sim.tick <= tetherTick) return
+            if (sim.ships[seat].cargo != 0) pickup.dropped()
+            pilot.clearOrders()
+            tetherTick = runner.submit(command)
+        } else {
+            runner.submit(command)
+        }
     }
 
     /** Forgets what is drawn from the previous state, after the simulation was replaced by a snapshot. */
     fun stateReplaced() {
+        touch.reset()
+        pilot.clearOrders()
+        tetherTick = -1
+        pickup.approach(null)
         runner.stateReplaced()
         pilot.stateReplaced()
     }
@@ -643,7 +724,6 @@ class MatchScreen(
         private const val DONE = 6
         private const val STICK_SHARE = 0.38f
         private const val STICK_DP = 46f
-        private const val DEAD_ZONE = 0.18f
         private const val SLOP_DP = 10f
         private const val TAP_SECONDS = 0.3f
         private const val HOLD_SECONDS = 0.6f
