@@ -66,7 +66,7 @@ class GameUi(
             end = EDGE,
         )
 
-    /** GRAB, DROP, SWITCH or BUILD. */
+    /** Context action beside the build shortcut. */
     private val context =
         panel(
             layout.actionWidth,
@@ -117,6 +117,42 @@ class GameUi(
     private var paused = false
     private var guide: String? = null
     private var settingsOpen = false
+    private var controllerOpen = false
+    private var selectedButton: Int? = null
+    private var calibrating = false
+    private var lastButton = -1
+
+    fun captureButton(raw: Int): Boolean {
+        if (!controllerOpen) return false
+        if (calibrating) {
+            if (raw in 3..4) {
+                saveControls(controls.copy(reverseXY = raw == 4))
+                calibrating = false
+            } else if (controls.actions[controls.printedButton(raw)] == PadAction.BACK) {
+                calibrating = false
+            }
+            lastButton = controls.printedButton(raw)
+            refresh()
+            return true
+        }
+        lastButton = controls.printedButton(raw)
+        for (i in controls.actions.indices) full.set("last_$i", i == lastButton)
+        full.set("idle", false)
+        return false
+    }
+
+    internal var controls = ControllerSettings.decode(prefs.getString("controller", null))
+        private set
+
+    private fun saveControls(value: ControllerSettings) {
+        controls = value
+        lastButton = -1
+        calibrating = false
+        updateShortcuts()
+        prefs.edit().putString("controller", value.encode()).apply()
+        selectedButton = null
+    }
+
     private var result: String? = null
     private var matchId = 0
     private var autoplay = false
@@ -384,6 +420,80 @@ class GameUi(
         guide = null
     }
 
+    private var padDetected = false
+    private var axisX = 0f
+    private var axisY = 0f
+
+    fun padConnection(connected: Boolean) {
+        padDetected = connected
+        updateShortcuts()
+        updatePadDisplay()
+    }
+
+    private fun updateShortcuts() {
+        for (i in controls.actions.indices) {
+            if (launch.documentName == "army") {
+                launch.set(
+                    "key_$i",
+                    padDetected && controls.actions[i] == PadAction.ARMY,
+                )
+            }
+            if (buildShortcut.documentName ==
+                "build"
+            ) {
+                buildShortcut.set("key_$i", padDetected && i == 0)
+            }
+        }
+    }
+
+    private fun updatePadDisplay() {
+        if (full.documentName != "settings") return
+        full.set("pad", padDetected)
+        full.set("axisX", axisX * 100f)
+        full.set("axisY", axisY * 100f)
+    }
+
+    fun padReading(
+        x: Float,
+        y: Float,
+    ) {
+        axisX = x
+        axisY = y
+        updatePadDisplay()
+    }
+
+    val flying: Boolean
+        get() = screen == Screen.MATCH && !paused && result == null && !settingsOpen && guide == null && notice == null
+
+    fun steer(
+        x: Float,
+        y: Float,
+    ) = game { padMove(x, y) }
+
+    fun controllerAction(action: String) {
+        if (flying) game { padAction(action) }
+    }
+
+    fun padBack() {
+        if (flying &&
+            (
+                buildShortcut.visibility == View.VISIBLE || bottom.documentName.startsWith("army") ||
+                    bottom.documentName.startsWith("card_")
+            )
+        ) {
+            controllerAction("cancel")
+        } else {
+            back()
+        }
+    }
+
+    fun controllerPause() {
+        if (screen == Screen.MATCH && !settingsOpen && notice == null && result == null && guide == null) {
+            setPaused(!paused)
+            refresh()
+        }
+    }
+
     private fun setPaused(value: Boolean) {
         if (screen != Screen.MATCH || result != null) return
         // In co-op the pause is shared, and the game's next frame confirms it.
@@ -400,16 +510,51 @@ class GameUi(
     /** The system back gesture. Returns false when there is nothing left to go back from. */
     fun back(): Boolean {
         when {
-            notice != null -> notice = null
-            guide != null -> guide = null
-            settingsOpen -> settingsOpen = false
-            screen == Screen.COOP_CONNECT || screen == Screen.COOP_LOBBY -> return true.also { endCoop() }
-            coopActive && result != null -> return true.also { endCoop() }
-            screen == Screen.BRIEFING -> return true.also { showMissions() }
-            screen == Screen.MATCH && result != null -> return true.also { showMissions() }
-            screen == Screen.MATCH -> setPaused(!paused)
-            screen == Screen.MISSIONS -> return true.also { showTitle() }
-            else -> return false
+            notice != null -> {
+                notice = null
+            }
+
+            controllerOpen -> {
+                if (!calibrating && selectedButton == null) controllerOpen = false
+                calibrating = false
+                selectedButton = null
+            }
+
+            guide != null -> {
+                guide = null
+            }
+
+            settingsOpen -> {
+                settingsOpen = false
+            }
+
+            screen == Screen.COOP_CONNECT || screen == Screen.COOP_LOBBY -> {
+                return true.also { endCoop() }
+            }
+
+            coopActive && result != null -> {
+                return true.also { endCoop() }
+            }
+
+            screen == Screen.BRIEFING -> {
+                return true.also { showMissions() }
+            }
+
+            screen == Screen.MATCH && result != null -> {
+                return true.also { showMissions() }
+            }
+
+            screen == Screen.MATCH -> {
+                setPaused(!paused)
+            }
+
+            screen == Screen.MISSIONS -> {
+                return true.also { showTitle() }
+            }
+
+            else -> {
+                return false
+            }
         }
         refresh()
         return true
@@ -483,6 +628,36 @@ class GameUi(
                 settingsOpen = true
             }
 
+            "controller" -> {
+                controllerOpen = true
+                lastButton = -1
+            }
+
+            "calibrate" -> {
+                selectedButton = null
+                calibrating = !calibrating
+                lastButton = -1
+            }
+
+            "map_button" -> {
+                calibrating = false
+                val index = value?.toIntOrNull()?.takeIf { it in controls.actions.indices } ?: return
+                val first = selectedButton
+                if (first == null) selectedButton = index else saveControls(controls.swap(first, index))
+            }
+
+            "invert_flight" -> {
+                saveControls(controls.copy(invertFlight = !controls.invertFlight))
+            }
+
+            "invert_cursor" -> {
+                saveControls(controls.copy(invertCursor = !controls.invertCursor))
+            }
+
+            "reset_controller" -> {
+                saveControls(ControllerSettings())
+            }
+
             "toggle" -> {
                 val key = value ?: return
                 if (key in docs.settings) prefs.edit().putBoolean(key, !setting(key)).apply()
@@ -545,6 +720,7 @@ class GameUi(
         if (inMatch) {
             docs.show(hud, "hud")
             docs.show(launch, "army")
+            updateShortcuts()
         }
         val artwork =
             when (screen) {
@@ -600,6 +776,7 @@ class GameUi(
         val cover =
             when {
                 notice != null -> "notice_$notice"
+                controllerOpen -> "controller"
                 settingsOpen -> "settings"
                 screen == Screen.COOP_CONNECT -> if (coopHost) "connect_host" else "connect_join"
                 inMatch && coopActive && frame != null && !frame.linked && result == null -> "reconnect"
@@ -613,7 +790,25 @@ class GameUi(
         visible(full, cover != null)
         if (cover != null) docs.show(full, cover)
         when (cover) {
+            "controller" -> {
+                full.set("mapping", selectedButton != null)
+                full.set("calibrating", calibrating)
+                full.set("normal", !calibrating && selectedButton == null)
+                full.set("idle", lastButton == -1)
+                full.set("reversed", controls.reverseXY)
+                full.set("invert_flight", controls.invertFlight)
+                full.set("invert_cursor", controls.invertCursor)
+                controls.actions.forEachIndexed { index, action ->
+                    full.set("selected_$index", selectedButton == index)
+                    full.set("last_$index", lastButton == index)
+                    for (choice in PadAction.entries) {
+                        full.set("button_${index}_${choice.name}", action == choice)
+                    }
+                }
+            }
+
             "settings" -> {
+                updatePadDisplay()
                 for (key in docs.settings) full.set("set_$key", setting(key))
             }
 
@@ -651,11 +846,30 @@ class GameUi(
         visible(context, contextual)
         if (contextual) docs.show(context, frame.context.id)
         visible(buildShortcut, frame.building)
-        if (frame.building) docs.show(buildShortcut, "build")
+        if (frame.building && buildShortcut.documentName != "build") {
+            docs.show(buildShortcut, "build")
+            updateShortcuts()
+        }
         // Some refusals cannot be caused by a player and have no words.
-        val words = "hint_${frame.hint}"
+        val pad = padDetected || frame.values[frame.names.indexOf("padActive")] > 0f
+        val words =
+            when {
+                frame.hint.isNotEmpty() || !pad -> "hint_${frame.hint}"
+                frame.values[frame.names.indexOf("deployMode")] > 0f -> "pad_deploy"
+                frame.values[frame.names.indexOf("factoryMode")] > 0f -> "pad_factory"
+                else -> "pad_normal"
+            }
         visible(hint, docs.has(words))
-        if (docs.has(words)) docs.show(hint, words)
+        if (docs.has(words)) {
+            docs.show(hint, words)
+            if (words.startsWith("pad_")) {
+                controls.actions.forEachIndexed { i, action ->
+                    for (key in listOf(PadAction.ARMY, PadAction.INTERACT, PadAction.BACK)) {
+                        hint.set("${key.name}_$i", action == key)
+                    }
+                }
+            }
+        }
         if (frame.resultDocument != result) {
             result = frame.resultDocument
             // In co-op the campaign is saved on the host. A demo's wins are not the player's.
@@ -675,6 +889,7 @@ class GameUi(
             val name = frame.names[i]
             val value = frame.values[i]
             hud.set(name, value)
+            if (words.startsWith("pad_")) hint.set(name, value)
             bottom.set(name, value)
             launch.set(name, value)
             if (result != null) full.set(name, value)
@@ -712,17 +927,16 @@ class GameUi(
     private fun setting(key: String): Boolean =
         prefs.getBoolean(
             key,
-            key == "particles" || key == "sound" || key == "autoGrab",
+            key == "particles" || key == "sound",
         )
 
     private fun applySettings() {
         val fps = setting("fps")
         val particles = setting("particles")
         val sound = setting("sound")
-        val grab = setting("autoGrab")
         val large = setting("largeStick")
         val sensitive = setting("sensitive")
-        game { applySettings(fps, particles, sound, grab, large, sensitive) }
+        game { applySettings(fps, particles, sound, large, sensitive) }
     }
 
     private inline fun game(crossinline call: SiegeweaveGame.() -> Unit) {

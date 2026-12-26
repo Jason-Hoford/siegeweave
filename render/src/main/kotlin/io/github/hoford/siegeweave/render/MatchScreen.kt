@@ -88,7 +88,18 @@ class MatchScreen(
     private val projection = Matrix4()
     var largeStick = false
     var sensitive = false
-    var autoGrab = true
+    private var padMoving = false
+
+    fun padMove(
+        x: Float,
+        y: Float,
+    ) {
+        if (preview || !pilot.enabled || paused || sim.finished || touch.steering()) return
+        // The physical stick already has the upstream radial dead zone applied.
+        if (!padMoving && x == 0f && y == 0f) return
+        padMoving = pilot.steer(x, y, if (sensitive) 0.72f else 1f, !padMoving, deadZone = 0f)
+    }
+
     private val stickSize get() = if (largeStick) 58f else STICK_DP
     private val dp = assets.dp
 
@@ -344,7 +355,10 @@ class MatchScreen(
             placing = -1
         }
 
+        fun steering() = role.contains(STICK)
+
         fun reset() {
+            padMoving = false
             role.fill(FREE)
             placing = -1
             pinch = 0f
@@ -379,6 +393,10 @@ class MatchScreen(
                     others.isNotEmpty() -> PINCH
                     else -> PRESS
                 }
+            if (role[pointer] == STICK && padMoving) {
+                padMoving = false
+                pilot.releaseStick()
+            }
             if (role[pointer] == PINCH) {
                 for (o in others) role[o] = PINCH
                 placing = -1
@@ -598,46 +616,37 @@ class MatchScreen(
         if (problem == null) pilot.order(buildType, x, y) else hint = problem.name.lowercase()
     }
 
+    fun inspect(id: Int) {
+        buildType = -1
+        overlay.selected = id
+    }
+
     fun deselect() {
         overlay.selected = 0
     }
 
-    private var tetherTick = -1
     private val pickup = PickupAssist()
 
     private fun collect(state: Simulation) {
         val ship = state.ships[seat]
-        if (!autoGrab || !ship.alive || ship.cargo != 0 || state.tick <= tetherTick) return
-        val ore = state.oreInReach(ship)
-        if (pickup.approach(ore?.id)) {
-            // Keep an intentional build route intact while collecting in passing.
-            tetherTick =
-                runner.submit(
-                    io.github.hoford.siegeweave.sim
-                        .Tether(seat),
-                )
-        }
+        if (!pickup.ready(state.tick, ship.alive, ship.cargo) || state.oreInReach(ship) == null) return
+        pickup.sent(
+            runner.submit(
+                io.github.hoford.siegeweave.sim
+                    .Tether(seat),
+            ),
+        )
     }
 
-    /** Sends one of this player's commands to the simulation. */
     fun submit(command: Command) {
-        if (command is io.github.hoford.siegeweave.sim.Tether) {
-            // Tether toggles cargo. Repeated taps before a network tick must not undo the grab.
-            if (sim.tick <= tetherTick) return
-            if (sim.ships[seat].cargo != 0) pickup.dropped()
-            pilot.clearOrders()
-            tetherTick = runner.submit(command)
-        } else {
-            runner.submit(command)
-        }
+        runner.submit(command)
     }
 
     /** Forgets what is drawn from the previous state, after the simulation was replaced by a snapshot. */
     fun stateReplaced() {
         touch.reset()
         pilot.clearOrders()
-        tetherTick = -1
-        pickup.approach(null)
+        pickup.reset()
         runner.stateReplaced()
         pilot.stateReplaced()
     }

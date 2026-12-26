@@ -30,8 +30,9 @@ class MatchActionsTest {
     }
 
     @Test
-    fun `grab sends a tether command for this seat`() {
-        assertEquals(MatchAction.Submit(Tether(0)), tap("grab"))
+    fun `retired cargo controls cannot send commands`() {
+        assertEquals(MatchAction.None, tap("grab"))
+        assertEquals(MatchAction.None, tap("drop"))
     }
 
     @Test
@@ -67,6 +68,16 @@ class MatchActionsTest {
         val counts = assertIs<Deploy>(half.command).counts
         for (i in counts.indices) assertEquals((sim.reserve(0, i) + 1) / 2, counts[i])
         assertTrue(half.deselect)
+        input.armyOpen = true
+        val vars = MatchVariables(sim, 0)
+        vars.read(input)
+        assertEquals(counts.sum().toFloat(), vars.value("sending"))
+        input.cycle(1, sim)
+        assertEquals(100, input.share)
+        input.cycle(1, sim)
+        assertEquals(25, input.share)
+        input.cycle(-1, sim)
+        assertEquals(100, input.share)
         input.takes.fill(false)
         assertEquals(MatchAction.Hint("not_in_reserve"), tap("deploy", "100"))
     }
@@ -87,7 +98,26 @@ class MatchActionsTest {
     }
 
     @Test
-    fun grabAndDropWorkWithoutLeavingBuildMode() {
+    fun productionDraftDoesNotChangeAnActiveFactory() {
+        val factory = sim.structures.first { it.team == 0 && it.type == sim.catalog.structure("fabricator") }
+        input.factory = factory.id
+        input.selected = factory.id
+        input.draft = factory.product
+        val original = factory.product
+        input.cycle(1, sim)
+        assertTrue(input.draft != original && sim.mission.units[input.draft])
+        val vars = MatchVariables(sim, 0)
+        vars.read(input)
+        assertTrue(vars.value("seconds") > 0)
+        assertEquals(vars.value("seconds"), vars.value("duration_${sim.catalog.units[input.draft].id}"))
+        assertEquals(original, factory.product)
+        val order = assertIs<MatchAction.Submit>(tap("produce", sim.catalog.units[input.draft].id))
+        sim.step(listOf(order.command))
+        assertEquals(input.draft, factory.product)
+    }
+
+    @Test
+    fun automaticOreDoesNotHideBuild() {
         val vars = MatchVariables(sim, 0)
         input.buildType = content.catalog.structure("barrier")
         val ship = sim.ships[0]
@@ -107,14 +137,15 @@ class MatchActionsTest {
         val distance =
             io.github.hoford.siegeweave.sim.Fx
                 .dist(rock.x - ship.x, rock.y - ship.y)
-        assertTrue(distance > sim.rules.tetherRadius && distance <= sim.rules.tetherRadius * 3 / 2)
-        assertEquals(ContextAction.GRAB, vars.context)
+        assertTrue(distance <= io.github.hoford.siegeweave.sim.Fx.ONE * 6 / 5)
+        assertEquals(ContextAction.BUILD, vars.context)
         assertEquals(MatchAction.None, tap("drop"))
         sim.step(listOf(Tether(0), Move(0, 0, 0)))
         vars.read(input)
-        assertEquals(ContextAction.DROP, vars.context)
+        assertEquals(ContextAction.BUILD, vars.context)
         assertEquals(MatchAction.None, tap("grab"))
-        assertEquals(MatchAction.Submit(Tether(0)), tap("drop"))
+        assertEquals(MatchAction.None, tap("drop"))
+        assertEquals(1f, vars.values[vars.names.indexOf("towing")])
         assertEquals(MatchAction.BuildHere, tap("build"))
         assertTrue(input.buildType >= 0)
     }

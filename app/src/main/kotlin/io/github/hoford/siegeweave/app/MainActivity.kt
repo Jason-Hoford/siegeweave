@@ -34,6 +34,7 @@ import io.github.hoford.siegeweave.uirc.SpriteBaker
  */
 class MainActivity : AndroidApplication() {
     private lateinit var ui: GameUi
+    private lateinit var pads: AndroidPad
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -82,12 +83,19 @@ class MainActivity : AndroidApplication() {
                 catalog.units.map { it.id },
             )
         Log.i("Siegeweave", "sprites: ${sprites.layout.cells} baked in ${(System.nanoTime() - before) / 1_000_000} ms")
-        val identity = LocalIdentity(version, content.hash, Build.MODEL.orEmpty())
+        // Ore state and payouts changed. Require matching simulation versions.
+        val identity =
+            LocalIdentity(
+                version,
+                content.hash,
+                Build.MODEL.orEmpty(),
+            )
         val game = SiegeweaveGame(content, matchInsets, previewInsets, sprites, ui, identity, stage)
         ui.game = game
         initialize(game, config)
         ui.attach()
         ui.start(options)
+        pads = AndroidPad(this, ui)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {
                 if (!ui.back()) finish()
@@ -97,7 +105,21 @@ class MainActivity : AndroidApplication() {
 
     private fun art(name: String): ByteArray = assets.open("art/$name.rc").use { it.readBytes() }
 
+    override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean =
+        (::pads.isInitialized && pads.motion(event)) || super.dispatchGenericMotionEvent(event)
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus && ::pads.isInitialized) pads.reset()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::pads.isInitialized) pads.listen()
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (::pads.isInitialized && pads.key(event)) return true
         if (event.keyCode == KeyEvent.KEYCODE_BACK && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             if (event.action == KeyEvent.ACTION_UP && !ui.back()) finish()
             return true
@@ -106,6 +128,7 @@ class MainActivity : AndroidApplication() {
     }
 
     override fun onPause() {
+        pads.stop()
         ui.onHostPause()
         super.onPause()
     }

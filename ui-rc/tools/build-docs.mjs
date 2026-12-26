@@ -92,6 +92,10 @@ const num = (value, size = 14, color = C.text) => ({
   text: { textFromFloat: { value, whole: 6, decimal: 0, flags: NUMBER_FLAGS }, fontSize: size, color },
 });
 
+const duration = (value,size) => ({
+  text: { textFromFloat: { value, whole: 3, decimal: 1, flags: NUMBER_FLAGS }, fontSize: size, color: C.soft },
+});
+
 const gap = (width) => ({ spacer: { modifiers: [{ width }] } });
 const vgap = (height) => ({ spacer: { modifiers: [{ height }] } });
 const stretch = () => ({ spacer: { modifiers: [{ weight: 1 }] } });
@@ -294,6 +298,7 @@ function hud() {
         num(d.v("tens"), 14),
         num(d.v("ones"), 14),
         gap(7),
+        showWide(d.v("towing"), 60, 22, bold("TOWING", 10, C.amber)),
         showWide(d.v("surging"), 75, 30, row([label("SURGE +"), num(d.v("surge"), 12, C.amber), text("%", 11, C.amber)])),
         showWide(d.v("overload"), 78, 30, bold("CORES FAILING", 10, C.red)),
         stretch(),
@@ -371,11 +376,11 @@ function fieldGuide(mode) {
   ]);
   const controls = [
     ["skimmer", "Fly", "Drag on the left. Return to center or lift to stop.", "Steering cancels pending build destinations."],
-    ["barrier", "Build", "Pick a structure and tap a tile. Drag to queue more.", "Tap the same slot again to cancel the queue."],
-    ["ic_grab", "Grab", "Fly within 2.4 tiles of landed ore to auto-grab.", "Turn it off in Settings to use GRAB manually."],
-    ["refinery", "Deliver", "Tow ore to a friendly refinery to unload automatically.", "After DROP, leave the ore to reset auto-grab."],
-    ["fabricator", "Train", "Tap your Fabricator and choose a troop.", "Production adds troops to your reserve."],
-    ["bulwark", "Launch", "Tap LAUNCH to choose troops from your reserve.", "Check the available counts before sending a wave."],
+    ["barrier", "Build", "Pick a structure and tap a tile. Drag to queue more.", "RT builds under you. LT upgrades the tile."],
+    ["ic_grab", "Collect ore", "Fly within 1.2 tiles of landed ore.", "Both sides pull ore in over half a second."],
+    ["refinery", "Deliver", "Tow ore to a friendly refinery to unload automatically.", "Then fly back for another load."],
+    ["fabricator", "Train", "Tap a Fabricator or use Interact over it.", "Cycle with LB / RB. Interact again to confirm."],
+    ["bulwark", "Launch", "Open ARMY to choose troops from reserve.", "Cycle with LB / RB. Press Army again to send."],
   ];
   const compact = mode === "structures";
   const data = mode === "controls" ? controls : (compact ? structures : units).map((item) => [
@@ -471,7 +476,7 @@ function structureCard(s) {
         sub: row([picture("ic_recycle", 22), gap(6), column([bold("Recycle", 11), row([text("+", 12, C.cyan), num(d.v("refund"), 13, C.cyan)])])]),
       }),
     ),
-    button("X", "deselect", { width: 40, height: 56, describe: "Close" }),
+    button("Close", "deselect", { size: 10, width: 40, height: 56, describe: "Close" }),
   ]);
   if (!fabricator) return add(d, bar([main]));
   const products = units.map((u) =>
@@ -484,8 +489,9 @@ function structureCard(s) {
         width: 76,
         height: 54,
         describe: u.name,
-        mark: d.v(`makes_${u.id}`),
-        sub: row([picture(u.id, 23), column([text(u.name, 9), text(roles[u.id], 9, C.cyan), text(`${u.production}s`, 10, C.soft)])]),
+        mark: d.v("makes_" + u.id),
+        color: C.button,
+        sub: row([picture(u.id, 23), column([text(u.name, 9), text(roles[u.id], 9, C.cyan), row([duration(d.v("duration_"+u.id),10), text("s",10,C.soft)])])]),
       }),
     ),
   );
@@ -501,7 +507,7 @@ function structureCard(s) {
 function army(m) {
   const d = new Doc(`army_${pad2(m.number)}`, LAYOUT.armyBase + allowed(units, m.units).length * (LAYOUT.slotWidth + LAYOUT.slotGap), LAYOUT.bottomBar);
   const share = (label, value, color) =>
-    button(label, "deploy", { value, width: 48, height: 56, size: 12, color, describe: `Launch ${label}` });
+    button(label, "deploy", { value, mark:d.v("part" + value), width: 48, height: 56, size: 12, color, describe: `Launch ${label}` });
   add(
     d,
     bar([
@@ -521,15 +527,15 @@ function army(m) {
       gap(4),
       share("50%", 50, C.button),
       gap(4),
-      share("ALL", 100, C.accent),
+      share("ALL", 100, C.button),
       gap(4),
-      button("X", "army", { width: 36, height: 56, describe: "Close" }),
+      button("Close", "army", { size: 10, width: 36, height: 56, describe: "Close" }),
     ]),
   );
 }
 
 /** The big thumb buttons. The host shows the one that makes sense where the ship is. */
-const ACTIONS = { grab: "GRAB", drop: "DROP", switch: "SWITCH", build: "BUILD" };
+const ACTIONS = { switch: "SWITCH", build: "BUILD HERE" };
 
 function thumbButton(name, label, icon, color, extra) {
   const d = new Doc(name, LAYOUT.actionWidth, LAYOUT.actionHeight);
@@ -540,7 +546,10 @@ function thumbButton(name, label, icon, color, extra) {
       height: LAYOUT.actionHeight,
       color,
       describe: label,
-      sub: row([picture(icon, 28), gap(6), column([bold(label, 12), ...(extra ? [extra(d)] : [])])]),
+      sub: column([row([picture(icon, 24), gap(4), column([bold(label, 10), ...(extra ? [extra(d)] : [])])]),
+        ...(name === "switch" ? [] : ["A","B","Menu","X","Y"].map((k,i) =>
+          showTall(d.v("key_" + i), 86, 15, bold(name === "build" ? "RT / R2" : k, 11, C.amber))))],
+        {horizontalAlignment:"center"}),
     }),
   );
 }
@@ -564,11 +573,46 @@ const HINTS = {
   surge: "Flux surge: minerals pay more and fabricators run faster",
   overload: "Both cores are overloading. Finish it",
   stall: "Waiting for your partner's phone",
-  build_mode: "Tap a tile to build. GRAB still works near ore",
-  first_ore: "Fly near landed ore. Auto-grab is in Settings",
+  build_mode: "Tap a tile or use BUILD HERE under your ship",
+  no_structure: "Fly over a friendly structure to upgrade",
+  pad_build: "LB / RB to choose. Press RT / R2 to build here",
+  first_ore: "Fly near landed ore to pick it up automatically",
   first_tow: "Tow it to your refinery",
-  first_reserve: "Tap LAUNCH for troops or PAUSE for the Field Guide",
+  first_reserve: "Open ARMY to send your reserves",
 };
+
+function orders(mode) {
+  const d = new Doc("pad_" + mode, LAYOUT.hintWidth, LAYOUT.hintHeight);
+  const key = action => row(["A","B","Menu","X","Y"].map((k,i) =>
+    showWide(d.v(action + "_" + i), 31, 20, bold(k, 12, C.amber))));
+  const back = row([key("BACK"),text("Cancel",11,C.soft)]);
+  const cycle = bold("LB / RB", 11, C.cyan);
+  const tips = {
+    skimmer:"Fast in gaps, weak to splash", bulwark:"Soaks hits, slow to advance",
+    breaker:"Breaks walls, exposed to guns", wisp:"Flies past walls, fears flak",
+    disruptor:"Jams guns, needs cover", aegis:"Shields allies, weak alone",
+  };
+  let content;
+  if (mode === "deploy") {
+    content = row([cycle,gap(12),num(d.v("share"),15,C.cyan),bold("%",13,C.cyan),gap(18),
+      key("ARMY"),bold("Deploy  ",13),num(d.v("sending"),15,C.amber),gap(18),back]);
+  } else if (mode === "factory") {
+    content = row([cycle,gap(8),...units.map(u => showWide(d.v("draft_"+u.id),184,32,
+      column([row([bold(u.name,12,C.cyan),gap(8),duration(d.v("seconds"),12),text("s",11)]),text(tips[u.id] || roles[u.id],10,C.soft)]))),
+      key("INTERACT"),bold("Make",11),gap(8),back]);
+  } else {
+    content = row([key("INTERACT"),
+      showWide(d.v("production"),77,20,bold("Production",11)),
+      showWide(d.v("inspect"),58,20,bold("Inspect",11)),
+      showWide(d.v("relayHere"),56,20,bold("Switch",11)),
+      showWide(d.v("buildMenu"),62,20,bold("Build list",11)),
+      gap(14),showWide(d.v("canLevel"),190,22,row([bold("LT / L2",11,C.cyan),text("   Level ",11),num(d.v("hereLevel"),12),text("    ",11),num(d.v("hereCost"),12,C.amber),text(" Flux",11)])),
+      showWide(d.v("hereMax"),110,20,bold("Max level",11,C.soft)),
+      showWide(d.v("emptyTile"),190,20,row([cycle,text("   Select    ",11),bold("RT / R2",11,C.cyan),text("   Build",11)])),
+      gap(12),key("ARMY"),bold("Army",11)]);
+  }
+  add(d,{box:{modifiers:["fillMaxSize",{background:C.bar}],horizontalAlignment:"center",verticalAlignment:"center",children:[content]}});
+}
 
 function hint(id, message) {
   add(new Doc(`hint_${id}`, LAYOUT.hintWidth, LAYOUT.hintHeight), {
@@ -730,7 +774,8 @@ function briefing(m) {
       vgap(4),
       bold(m.name, 24),
       vgap(6),
-      ...m.briefing.map((line) => text(line, 12, C.text, { modifiers: [{ width: inner }] })),
+      // Keep shared mission data byte-identical for co-op.
+      ...m.briefing.map((line) => text(line.replace(" Use GRAB if auto-grab is off.", " Pickup is automatic."), 12, C.text, { modifiers: [{ width: inner }] })),
       vgap(8),
       ...(fresh.length
         ? [
@@ -943,36 +988,90 @@ function planBar(duo) {
 }
 
 const SETTINGS = [
-  { id: "autoGrab", label: "Auto-grab ore" },
   { id: "largeStick", label: "Larger joystick" },
   { id: "sensitive", label: "Sensitive steering" },
-  { id: "fps", label: "Show frame rate" },
-  { id: "particles", label: "Particle effects" },
   { id: "sound", label: "Sound effects" },
-  { id: "net", label: "Co-op network overlay" },
+  { id: "particles", label: "Particle effects" },
+  { id: "fps", label: "Frame rate" },
+  { id: "net", label: "Co-op network stats" },
 ];
+
+function controller() {
+  const d = new Doc("controller", 800, 360);
+  const actions = { SELECT: "Select at cursor", BACK: "Cancel / back", PAUSE: "Pause / resume", ARMY: "Army / deploy", INTERACT: "Interact / production" };
+  const names = ["A   /   Cross", "B   /   Circle", "Menu   /   Options", "X   /   Square", "Y   /   Triangle"];
+  const colors = ["#FF79E3A9", "#FFFF938F", C.soft, C.cyan, C.amber];
+  const mappings = [0, 1, 3, 4, 2].flatMap(i => [
+    button("", "map_button", {
+      value: i, width: 356, height: 42, describe: names[i], mark: d.v("selected_" + i),
+      sub: row([
+        { box: { modifiers: [{ width: 154 }], horizontalAlignment: "start", children: [bold(names[i], 14, colors[i])] } },
+        ...Object.entries(actions).map(([key, label]) => showWide(d.v("button_" + i + "_" + key), 166, 22, bold(label, 14))),
+      ]),
+    }), vgap(6),
+  ]);
+  function axis(label, action) {
+    const on = d.v(action);
+    return button(label, action, {
+      width: 176, height: 62, size: 14,
+      sub: row([showWide(on, 142, 20, bold("Inverted Y", 12, C.cyan)), showWide("(1 - " + on + ")", 142, 20, text("Normal Y", 12, C.soft))]),
+    });
+  }
+  const rowKey = (key, action) => row([
+    {box:{modifiers:[{width:102}],horizontalAlignment:"start",children:[bold(key,13,C.cyan)]}},
+    {box:{modifiers:[{width:218}],horizontalAlignment:"start",children:[bold(action,13)]}},
+  ]);
+  const active = d.v("calibrating");
+  add(d, fullScreen([
+    row([bold("CONTROLLER",20),gap(16),
+      showWide(active,310,22,bold("Press X or Square on your controller",13,C.amber)),
+      showWide(d.v("mapping"),310,22,bold("Choose another row to swap",13,C.amber)),
+      showWide(d.v("normal"),310,22,text("Tap two rows to swap actions",13,C.soft)),
+      stretch(),button("Reset defaults","reset_controller",{width:140,height:38,size:13}),gap(10),
+      button("BACK","back",{width:100,height:38,color:C.accent})]),
+    vgap(12),
+    row([column([bold("BUTTON ASSIGNMENTS",12,C.cyan),vgap(8),...mappings]),gap(22),
+      column([
+        row([bold("BUTTON CHECK",12,C.cyan),gap(18),
+          showWide(d.v("idle"),173,18,text("Press a face button",12,C.soft)),
+          ...names.map((name,i)=>showWide(d.v("last_"+i),173,18,bold(name,13,colors[i])))]),
+        vgap(6),
+        button("", "calibrate", {width:362,height:43,color:C.accent,describe:"Match X to your controller",
+          sub:row([showWide(active,335,22,bold("Waiting for X   /   Tap to cancel",13)),
+            showWide("(1 - "+active+")",335,22,row([
+              showWide(d.v("reversed"),194,20,bold("X and Y corrected",13)),
+              showWide("(1 - "+d.v("reversed")+")",194,20,text("X and Y reversed?",13)),
+              bold("Match X  >",14)]))])}),
+        vgap(9),
+        column([rowKey("LB / RB","Cycle choices"),vgap(6),rowKey("LT / L2","Upgrade under ship"),vgap(6),rowKey("RT / R2","Build under ship")],
+          {horizontalAlignment:"center",verticalAlignment:"center",modifiers:[{width:362},{height:80},{background:C.card}]}),
+        vgap(10),bold("STICKS    /    Tap to invert vertical movement",11,C.cyan),vgap(6),
+        row([axis("Left stick   /   Fly","invert_flight"),gap(10),axis("Right stick   /   Aim","invert_cursor")]),
+      ])]),
+  ], "#F5071425"));
+}
 
 function settings() {
   const d = new Doc("settings", 800, 360);
-  const toggle = (s) => {
-    const on = d.v(`set_${s.id}`);
-    return row(
-        [
-          { box: { modifiers: [{ width: 202 }], horizontalAlignment: "start", children: [text(s.label, 13)] } },
-          button("", "toggle", {
-            value: s.id,
-            describe: s.label,
-            width: 72,
-            height: 36,
-            sub: row([showWide(on, 24, 18, bold("ON", 13, C.cyan)), showWide(`(1 - ${on})`, 30, 18, bold("OFF", 13, C.soft))]),
-          }),
-        ],
-        { modifiers: [{ width: 276 }] },
-      );
+  const toggle = s => {
+    const on = d.v("set_" + s.id);
+    return button("", "toggle", {
+      value: s.id, describe: s.label, width: 355, height: 48,
+      sub: row([{box:{modifiers:[{width:254}],horizontalAlignment:"start",children:[bold(s.label,15)]}},
+        showWide(on, 56, 22, bold("ON", 14, C.cyan)), showWide("(1 - " + on + ")", 56, 22, bold("OFF", 14, C.soft))]),
+    });
   };
-  const group = (name, entries) => column([bold(name, 13, C.cyan), vgap(6), ...entries.flatMap((s) => [toggle(s), vgap(5)])]);
-  const rows = [row([group("CONTROLS", SETTINGS.slice(0,3)), gap(24), group("SOUND & DISPLAY", SETTINGS.slice(3))])];
-  dialog(d, [row([symbol("settings", 20), gap(9), bold("SETTINGS", 22)]), vgap(14), ...rows, vgap(6), button("BACK", "back", { width: 140, color: C.accent })]);
+  const pad = d.v("pad");
+  add(d, fullScreen([
+    row([symbol("settings", 22), gap(12), bold("SETTINGS", 21), stretch(), button("BACK","back",{width:108,height:40})]),
+    vgap(14),
+    button("", "controller", {width:726,height:64,color:C.accent,describe:"Controller settings",
+      sub:row([bold("CONTROLLER",16),gap(16),showWide(pad,126,22,bold("Connected",14,C.cyan)),
+        showWide("(1 - " + pad + ")",126,22,text("Disconnected",13,C.soft)),
+        showWide(pad,150,22,row([text("X  ",12,C.soft),num(d.v("axisX"),13),gap(14),text("Y  ",12,C.soft),num(d.v("axisY"),13)])),gap(16),bold("Buttons & sticks   >",14)])}),
+    vgap(14),
+    ...[0,2,4].flatMap(i => [row([toggle(SETTINGS[i]),gap(16),toggle(SETTINGS[i+1])]),vgap(8)]),
+  ], "#F5071425"));
 }
 
 // ---- Write, validate, compile --------------------------------------------------------------------------
@@ -982,7 +1081,8 @@ for (const m of missions) palette(m);
 for (const s of structures) structureCard(s);
 for (const m of missions) army(m);
 for (const [id, label] of Object.entries(ACTIONS)) thumbButton(id, label, `ic_${id}`, id === "build" ? C.accent : "#FF2A6B5C");
-thumbButton("army", "LAUNCH", "ic_launch", C.accent, (d) => num(d.v("reserve"), 14, C.cyan));
+thumbButton("army", "ARMY", "ic_launch", C.accent, (d) => num(d.v("reserve"), 14, C.cyan));
+for (const mode of ["normal","factory","deploy"]) orders(mode);
 for (const [id, message] of Object.entries(HINTS)) hint(id, message);
 title();
 planBar(true);
@@ -997,6 +1097,7 @@ netStats();
 pause();
 for (const [id, look] of Object.entries(RESULTS)) results(id, look);
 settings();
+controller();
 
 const rcDir = join(assetsDir, "rc");
 rmSync(jsonDir, { recursive: true, force: true });

@@ -62,13 +62,49 @@ class PilotTest {
     }
 
     @Test
-    fun manualDropBlocksPickupUntilLeavingOre() {
+    fun autoPickupWaitsForNetworkAndUnload() {
         val pickup = PickupAssist()
-        assertTrue(pickup.approach(5))
-        pickup.dropped()
-        assertFalse(pickup.approach(5))
-        assertFalse(pickup.approach(7))
-        assertFalse(pickup.approach(null))
-        assertTrue(pickup.approach(5))
+        assertTrue(pickup.ready(1, true, 0))
+        pickup.sent(5)
+        assertFalse(pickup.ready(5, true, 0))
+        assertFalse(pickup.ready(6, true, 14))
+        assertTrue(pickup.ready(8, true, 0))
+        assertFalse(pickup.ready(9, false, 0))
+        pickup.reset()
+        assertTrue(pickup.ready(1, true, 0))
+    }
+
+    @Test
+    fun analogRangesAndDeadZone() {
+        assertEquals(0f, PadAxes.axis(0.04f, -1f, 1f, 0.05f))
+        assertEquals(-1f, PadAxes.axis(0f, 0f, 255f, 1f))
+        assertEquals(1f, PadAxes.axis(255f, 0f, 255f, 1f))
+        assertEquals(0f, PadAxes.axis(Float.NaN, -1f, 1f, 0f))
+        assertFalse(pilot.steer(0.1f, 0f, 1f, true))
+        assertTrue(pilot.steer(0.6f, -0.8f, 1f, true))
+        assertEquals(0.6f, pilot.stickX)
+        assertEquals(-0.8f, pilot.stickY)
+        assertFalse(pilot.steer(0f, 0f, 1f, false))
+        assertEquals(0f, pilot.stickY)
+    }
+
+    @Test
+    fun gamepadHatKeysAndDisconnect() {
+        val pad = PadAxes()
+        pad.motion(0.75f, 0f, 0f, -1f)
+        assertEquals(-1f, pad.y)
+        assertEquals(0f, pad.x)
+        pad.motion(0.75f, 0f, 0f, 0f)
+        pad.direction(PadAxes.LEFT, true)
+        pad.direction(PadAxes.DOWN, true)
+        assertEquals(-1f, pad.x)
+        assertEquals(1f, pad.y)
+        pad.direction(PadAxes.LEFT, false)
+        assertEquals(0f, pad.x)
+        pad.direction(PadAxes.DOWN, false)
+        assertEquals(0.75f, pad.x)
+        pad.clear()
+        assertEquals(0f, pad.x)
+        assertEquals(0f, pad.y)
     }
 }

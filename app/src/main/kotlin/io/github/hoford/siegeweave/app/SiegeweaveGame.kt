@@ -31,6 +31,7 @@ import io.github.hoford.siegeweave.sim.OreTethered
 import io.github.hoford.siegeweave.sim.RivalProfile
 import io.github.hoford.siegeweave.sim.SimConfig
 import io.github.hoford.siegeweave.sim.Simulation
+import io.github.hoford.siegeweave.sim.StructureKind
 import io.github.hoford.siegeweave.uirc.ContextAction
 import io.github.hoford.siegeweave.uirc.MatchAction
 import io.github.hoford.siegeweave.uirc.MatchActions
@@ -164,7 +165,6 @@ class SiegeweaveGame(
     private val sounds = SoundBoard()
     private var match: Match? = null
     private var showFps = false
-    private var autoGrab = true
     private var largeStick = false
     private var sensitive = false
     private var previewMission = 0
@@ -245,7 +245,6 @@ class SiegeweaveGame(
         screen.pilot.enabled = !request.autoplay
         screen.characters = stage
         screen.particles = particles
-        screen.autoGrab = autoGrab
         screen.largeStick = largeStick
         screen.sensitive = sensitive
         val input = MatchUiInput(content.catalog.units.size)
@@ -306,6 +305,137 @@ class SiegeweaveGame(
         }
     }
 
+    fun padMove(
+        x: Float,
+        y: Float,
+    ) {
+        if (x != 0f || y != 0f) match?.input?.padActive = true
+        match?.screen?.padMove(x, y)
+    }
+
+    fun padAction(action: String) {
+        val m = match ?: return
+        val field = m.screen
+        val sim = m.runner.sim
+        if (field.paused || sim.finished || !field.pilot.enabled) return
+        val input = m.input
+        input.padActive = true
+        field.hint = ""
+        val here = input.underShip(sim, m.seat)
+        if (input.armyOpen || input.factory != 0) {
+            when {
+                action == "previous" || action == "next" -> {
+                    input.cycle(if (action == "next") 1 else -1, sim)
+                }
+
+                action == "army" && input.armyOpen -> {
+                    matchAction("deploy", input.share.toString())
+                }
+
+                action == "interact" && input.factory != 0 -> {
+                    if (field.selected == input.factory && sim.structure(input.factory) != null) {
+                        matchAction("produce", sim.catalog.units[input.draft].id)
+                    }
+                    input.factory = 0
+                    field.deselect()
+                }
+
+                action != "cancel" -> {
+                    return
+                }
+            }
+            if (action != "cancel") return
+        }
+        when (action) {
+            "upgradeHere" -> {
+                when {
+                    here == null -> {
+                        field.hint = "no_structure"
+                    }
+
+                    here.tier + 1 >= here.def.tiers.size -> {
+                        field.hint = "max_tier"
+                    }
+
+                    here.def.tiers[here.tier + 1].cost > sim.flux(here.team) -> {
+                        field.hint = "not_enough_flux"
+                    }
+
+                    else -> {
+                        field.submit(
+                            io.github.hoford.siegeweave.sim
+                                .Upgrade(m.seat, here.id),
+                        )
+                    }
+                }
+            }
+
+            "interact" -> {
+                when {
+                    here != null -> {
+                        field.inspect(here.id)
+                        if (here.def.kind == StructureKind.FABRICATOR && here.product >= 0) {
+                            input.factory = here.id
+                            input.draft = here.product
+                        }
+                    }
+
+                    sim.relayInReach(sim.ships[m.seat]) -> {
+                        matchAction("switch", null)
+                    }
+
+                    field.buildType < 0 -> {
+                        padAction("next")
+                    }
+
+                    else -> {
+                        field.buildType = -1
+                        field.deselect()
+                    }
+                }
+            }
+
+            "previous", "next" -> {
+                val options =
+                    sim.catalog.structures.indices
+                        .filter { sim.mission.structures[it] }
+                if (options.isEmpty()) return
+                val index = options.indexOf(field.buildType)
+                val step = if (action == "next") 1 else -1
+                val slot =
+                    if (index < 0) {
+                        if (step > 0) options.first() else options.last()
+                    } else {
+                        options[(index + step + options.size) % options.size]
+                    }
+                m.input.armyOpen = false
+                if (field.buildType != slot) matchAction("pick", sim.catalog.structures[slot].id)
+            }
+
+            "buildHere" -> {
+                if (field.buildType < 0) {
+                    padAction("next")
+                    field.hint = "pad_build"
+                } else {
+                    field.hint = ""
+                    field.buildHere()
+                }
+            }
+
+            "cancel" -> {
+                input.factory = 0
+                m.input.armyOpen = false
+                field.buildType = -1
+                field.deselect()
+                field.hint = ""
+            }
+
+            "army" -> {
+                matchAction("army", null)
+            }
+        }
+    }
+
     /** A tap on an in-match document; see [MatchActions]. */
     fun matchAction(
         name: String,
@@ -315,6 +445,8 @@ class SiegeweaveGame(
         val screen = m.screen
         val input = m.input
         refreshInput(m)
+        if (name == "deploy") value?.toIntOrNull()?.takeIf { it in listOf(25, 50, 100) }?.let { input.share = it }
+        if (name == "produce" || name == "army" || name == "deselect") input.factory = 0
         when (val action = MatchActions.resolve(name, value, m.runner.sim, m.seat, input)) {
             is MatchAction.Submit -> {
                 screen.hint = ""
@@ -375,14 +507,11 @@ class SiegeweaveGame(
         showFps: Boolean,
         particles: Boolean,
         sound: Boolean,
-        autoGrab: Boolean,
         largeStick: Boolean,
         sensitive: Boolean,
     ) {
-        this.autoGrab = autoGrab
         this.largeStick = largeStick
         this.sensitive = sensitive
-        match?.screen?.autoGrab = autoGrab
         match?.screen?.largeStick = largeStick
         match?.screen?.sensitive = sensitive
         sounds.on = sound
@@ -626,6 +755,8 @@ class SiegeweaveGame(
         val input = m.input
         input.buildType = m.screen.buildType
         input.selected = m.screen.selected
+        if (input.selected != input.factory || m.runner.sim.structure(input.factory) == null) input.factory = 0
+        if (input.selected != 0) input.armyOpen = false
         input.speed = m.runner.speed
         input.fps = Gdx.graphics.framesPerSecond
         input.showFps = showFps

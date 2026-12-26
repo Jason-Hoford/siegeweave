@@ -1,15 +1,20 @@
 package io.github.hoford.siegeweave.render
 
-/** A manual drop suppresses auto-grab until the pilot leaves the mineral cluster. */
+/** A second tether command would undo pickup. Wait until the shared tick has run. */
 internal class PickupAssist {
-    private var released = false
+    private var pendingThrough = -1
 
-    fun dropped() {
-        released = true
+    fun ready(
+        tick: Int,
+        alive: Boolean,
+        cargo: Int,
+    ) = alive && cargo == 0 && tick > pendingThrough
+
+    fun sent(tick: Int) {
+        pendingThrough = tick
     }
 
-    fun approach(oreId: Int?): Boolean {
-        if (oreId == null) released = false
-        return oreId != null && !released
+    fun reset() {
+        pendingThrough = -1
     }
 }

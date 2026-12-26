@@ -51,9 +51,10 @@ class Pilot(
         dy: Float,
         reach: Float,
         first: Boolean,
+        deadZone: Float = 0.22f,
     ): Boolean {
         val distance = kotlin.math.sqrt(dx * dx + dy * dy)
-        if (distance <= reach * 0.22f) {
+        if (distance <= reach * deadZone) {
             releaseStick()
             return false
         }
