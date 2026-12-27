@@ -40,7 +40,7 @@ RC_RENDER = os.environ.get('RC_RENDER', os.path.join(
 
 GUNS = ['sentinel', 'scatter', 'lance', 'interceptor']
 STRUCTURES = ['barrier', 'sentinel', 'scatter', 'lance', 'drag_field', 'interceptor', 'fabricator', 'refinery']
-UNITS = ['skimmer', 'bulwark', 'breaker', 'wisp', 'disruptor', 'aegis']
+UNITS = ['skimmer', 'bulwark', 'breaker', 'wisp', 'disruptor', 'aegis', 'dart', 'drone', 'ember']
 LIVE = ['core', 'ship']
 NAMES = STRUCTURES + UNITS + LIVE + ['ore', 'ore_rich', 'relay', 'bridge']
 

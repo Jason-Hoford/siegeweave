@@ -172,6 +172,16 @@ class CoopTest {
     // ---- Lockstep -----------------------------------------------------------------------------------------
 
     @Test
+    fun newCampaignMechanicsStayInStep() {
+        for (mission in listOf(13, 18, 21)) {
+            val (host, joiner) = linked()
+            lobbyTogether(host, joiner, mission = mission)
+            finishTogether(host, joiner)
+            assertEquals(0, joiner.link.session!!.desyncs)
+        }
+    }
+
+    @Test
     fun twoPhonesPlayAFullMatchInStep() {
         val (host, joiner) = linked()
         lobbyTogether(host, joiner, mission = 2)

@@ -132,7 +132,11 @@ class MatchVariables(
         set("tens", seconds % 60 / 10)
         set("ones", seconds % 10)
         set("surge", (sim.surgeMilli - 1000) / 10)
-        set("surging", sim.surgeMilli > 1000 && !sim.overloaded)
+        val lava = sim.map.lava.isNotEmpty()
+        set("cool", lava && sim.nav.lavaOpen)
+        set("hot", lava && !sim.nav.lavaOpen)
+        set("lavaSeconds", (sim.lavaTicksLeft + SimConfig.TICK_HZ - 1) / SimConfig.TICK_HZ)
+        set("surging", !lava && sim.surgeMilli > 1000 && !sim.overloaded)
         set("overload", sim.overloaded)
         set("reserve", sim.reserveTotal(team))
         set("speed", input.speed)
@@ -274,6 +278,9 @@ class MatchVariables(
                 "ones",
                 "surge",
                 "surging",
+                "cool",
+                "hot",
+                "lavaSeconds",
                 "overload",
                 "reserve",
                 "speed",

@@ -21,7 +21,7 @@ class PilotTest {
     @Test
     fun manualFlightStopsAndDoesNotResumeOldOrders() {
         val content = ContentLoader.load()
-        val sim = Simulation(MatchSetup(content.catalog, content.mission(7), content.difficulty("normal"), 1, 1))
+        val sim = Simulation(MatchSetup(content.catalog, content.mission(16), content.difficulty("normal"), 1, 1))
         pilot.order(0, 0, 0)
         assertFalse(pilot.steer(5f, 2f, 46f, true))
         assertEquals(1, pilot.orders.size)

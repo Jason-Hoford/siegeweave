@@ -115,6 +115,7 @@ class WorldRenderer(
         clock += delta
         ground()
         bridges()
+        crossings()
         if (particles) atmosphere()
         routes(overlay)
         lighting(runner)
@@ -239,6 +240,49 @@ class WorldRenderer(
         }
     }
 
+    private fun crossings() {
+        for (cell in map.portals) {
+            val x = sx(cell % map.width + 0.5f)
+            val y = sy(cell / map.width + 0.5f)
+            val first = map.tile(cell) == Tile.PORTAL_P
+            assets.tint(0x080523)
+            assets.disc(x, y, tile * 0.68f)
+            assets.tint(if (first) 0xC67CFF else 0xFFD236)
+            assets.circle(x, y, tile * 0.57f, tile * 0.09f)
+            assets.glow(x, y, tile * 0.8f)
+            val count = if (first) 3 else 4
+            for (i in 0 until count) {
+                val angle = clock * 2f + i * 6.283185f / count
+                assets.disc(
+                    x + kotlin.math.cos(angle) * tile * 0.36f,
+                    y + kotlin.math.sin(angle) * tile * 0.36f,
+                    tile * 0.09f,
+                )
+            }
+        }
+        for (cell in map.lava) {
+            val x = sx(cell % map.width + 0.5f)
+            val y = sy(cell / map.width + 0.5f)
+            val cool = sim.nav.lavaOpen
+            val warning = sim.lavaTicksLeft <= 3 * SimConfig.TICK_HZ && sim.tick % 12 < 6
+            assets.tint(if (cool) 0x116C83 else 0xB32C08)
+            assets.rect(x - tile / 2, y - tile / 2, tile, tile)
+            assets.tint(
+                if (warning) {
+                    0xFFFFFF
+                } else if (cool) {
+                    0x65EDFF
+                } else {
+                    0xFFAF21
+                },
+            )
+            for (i in -1..1) {
+                val dy = (i * 0.29f + 0.06f * kotlin.math.sin(clock * 5f + cell + i)) * tile
+                assets.line(x - tile * 0.4f, y + dy, x + tile * 0.4f, y + dy, tile * 0.09f)
+            }
+        }
+    }
+
     private fun bridges() {
         if (!map.hasBridges) return
         for (cell in 0 until map.cells) {
@@ -258,7 +302,8 @@ class WorldRenderer(
         val placing = overlay.buildType >= 0 && overlay.ghostGood
         val extra = if (placing) map.cell(overlay.ghostX, overlay.ghostY) else Navigation.NONE
         val key =
-            extra + (sim.nav.bridgeUp + 2L * (sim.structures.size + 1000L * sim.stats.sumOf { it.built })) * 100_000L
+            extra + (if (sim.nav.lavaOpen) 50000 else 0) +
+                (sim.nav.bridgeUp + 2L * (sim.structures.size + 1000L * sim.stats.sumOf { it.built })) * 100_000L
         if (key != routeKey) {
             routeKey = key
             for (t in 0 until SimConfig.TEAMS) routeLengths[t] = sim.nav.route(t, extra, routes[t])
@@ -271,6 +316,7 @@ class WorldRenderer(
             assets.tint(TEAM[t], if (strong) 0.95f else 0.38f)
             val side = if (t == 0) -0.1f else 0.1f
             for (i in 0 until routeLengths[t] - 1) {
+                if (map.exit[route[i]] == route[i + 1]) continue
                 val x = route[i] % map.width + 0.5f
                 val y = route[i] / map.width + 0.5f
                 val nx = route[i + 1] % map.width + 0.5f
@@ -448,6 +494,10 @@ class WorldRenderer(
                 }
                 assets.batch.setColor(1f, 1f, 1f, 1f)
                 assets.sprite(cell, x, y, tile * UNIT_SIZE, turned)
+                if (def.special == UnitSpecial.REPAIR && u.cooldown[i] > def.specialCooldownTicks - 8) {
+                    assets.tint(0x59FFC5, 0.55f)
+                    assets.circle(x, y, tile * (def.specialCooldownTicks - u.cooldown[i] + 1) / 4f, tile * 0.06f)
+                }
                 if (def.special == UnitSpecial.SHIELD) {
                     assets.tint(FLUX, 0.22f + 0.08f * abs(clock * 1.5f % 2f - 1f))
                     assets.circle(x, y, def.specialRange * T * tile, tile * 0.04f)

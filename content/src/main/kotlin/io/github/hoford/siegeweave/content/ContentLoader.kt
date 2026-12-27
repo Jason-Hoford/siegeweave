@@ -250,7 +250,8 @@ object ContentLoader {
                 specialRange = s?.tiles("range", default = 0) ?: 0,
                 specialPower =
                     when (special) {
-                        UnitSpecial.BREACH -> s!!.milli("damage", 0, 10_000)
+                        UnitSpecial.BREACH, UnitSpecial.BOMB -> s!!.milli("damage", 0, 10_000)
+                        UnitSpecial.REPAIR -> s!!.milli("heal", 1, 1000)
                         UnitSpecial.SHIELD -> s!!.milli("through", 0, 1)
                         else -> 0
                     },

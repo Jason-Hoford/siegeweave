@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 480" width="768" height="480">
+<title>Black Sun · Opening approach</title>
+<defs><pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M16 0H0V16" fill="none" stroke="#223747"/></pattern></defs>
+<rect width="100%" height="100%" fill="#101e2c"/>
+<rect width="100%" height="100%" fill="url(#grid)"/>
+<path fill="#344859" d="M0 0h768v16H0ZM0 16h16v16H0ZM752 16h16v16H752ZM0 32h16v16H0ZM752 32h16v16H752ZM0 48h16v16H0ZM752 48h16v16H752ZM0 64h16v16H0ZM752 64h16v16H752ZM0 80h16v16H0ZM304 80h48v16H304ZM432 80h48v16H432ZM752 80h16v16H752ZM0 96h16v16H0ZM272 96h48v16H272ZM464 96h48v16H464ZM752 96h16v16H752ZM0 112h16v16H0ZM256 112h32v16H256ZM496 112h32v16H496ZM752 112h16v16H752ZM0 128h16v16H0ZM240 128h32v16H240ZM512 128h32v16H512ZM752 128h16v16H752ZM0 144h16v16H0ZM240 144h16v16H240ZM528 144h16v16H528ZM752 144h16v16H752ZM0 160h16v16H0ZM224 160h32v16H224ZM528 160h32v16H528ZM752 160h16v16H752ZM0 176h16v16H0ZM224 176h16v16H224ZM544 176h16v16H544ZM752 176h16v16H752ZM0 192h16v16H0ZM208 192h32v16H208ZM544 192h32v16H544ZM752 192h16v16H752ZM0 208h16v16H0ZM208 208h32v16H208ZM544 208h32v16H544ZM752 208h16v16H752ZM0 224h16v16H0ZM752 224h16v16H752ZM0 240h16v16H0ZM752 240h16v16H752ZM0 256h16v16H0ZM752 256h16v16H752ZM0 272h16v16H0ZM208 272h32v16H208ZM544 272h32v16H544ZM752 272h16v16H752ZM0 288h16v16H0ZM208 288h32v16H208ZM544 288h32v16H544ZM752 288h16v16H752ZM0 304h16v16H0ZM224 304h16v16H224ZM544 304h16v16H544ZM752 304h16v16H752ZM0 320h16v16H0ZM224 320h32v16H224ZM528 320h32v16H528ZM752 320h16v16H752ZM0 336h16v16H0ZM240 336h16v16H240ZM528 336h16v16H528ZM752 336h16v16H752ZM0 352h16v16H0ZM240 352h32v16H240ZM512 352h32v16H512ZM752 352h16v16H752ZM0 368h16v16H0ZM256 368h32v16H256ZM496 368h32v16H496ZM752 368h16v16H752ZM0 384h16v16H0ZM272 384h48v16H272ZM464 384h48v16H464ZM752 384h16v16H752ZM0 400h16v16H0ZM304 400h48v16H304ZM432 400h48v16H432ZM752 400h16v16H752ZM0 416h16v16H0ZM752 416h16v16H752ZM0 432h16v16H0ZM752 432h16v16H752ZM0 448h16v16H0ZM752 448h16v16H752ZM0 464h768v16H0Z"/>
+<path fill="#050c13" d="M336 192h112v16H336ZM336 208h112v16H336ZM336 224h112v16H336ZM336 240h112v16H336ZM336 256h112v16H336ZM336 272h112v16H336ZM336 288h112v16H336Z"/>
+<path fill="#138ca0" d="M208 224h16v16H208ZM560 224h16v16H560ZM208 240h16v16H208ZM560 240h16v16H560ZM208 256h16v16H208ZM560 256h16v16H560Z"/>
+<circle cx="152" cy="184" r="46" fill="#47e6c5" fill-opacity=".13" stroke="#47e6c5" stroke-width="2"/>
+<polyline points="664,232 648,232 632,232 616,232 600,232 584,232 568,232 552,232 536,232 520,232 504,232 488,232 472,232 456,232 456,216 456,200 456,184 440,184 424,184 408,184 392,184 392,168 392,152 392,136 392,120" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="4" stroke="#ff946b"/>
+<polyline points="152,120 152,136 152,152 152,168 152,184 152,200 152,216 152,232 136,232 120,232 104,232" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="4" stroke="#ff946b"/>
+<path d="M80 240L688 240" stroke="#dbc1ff" stroke-width="3" stroke-dasharray="4 6"/>
+<path d="M296 80l8 8-8 8-8-8Z" fill="#ffcf52" stroke="#101e2c"/>
+<circle cx="88" cy="104" r="5" fill="#e0ecf5" stroke="#101e2c" stroke-width="2"/>
+<circle cx="680" cy="104" r="5" fill="#e0ecf5" stroke="#101e2c" stroke-width="2"/>
+<circle cx="152" cy="120" r="10" stroke="#c67cff" fill="#080523" stroke-width="4"/>
+<circle cx="392" cy="120" r="10" stroke="#c67cff" fill="#080523" stroke-width="4"/>
+<path d="M328 224l8 8-8 8-8-8Z" fill="#ffcf52" stroke="#101e2c"/>
+<circle cx="152" cy="248" r="5" fill="#e0ecf5" stroke="#101e2c" stroke-width="2"/>
+<circle cx="616" cy="248" r="5" fill="#e0ecf5" stroke="#101e2c" stroke-width="2"/>
+<circle cx="88" cy="376" r="5" fill="#e0ecf5" stroke="#101e2c" stroke-width="2"/>
+<circle cx="392" cy="376" r="10" stroke="#ffd236" fill="#080523" stroke-width="4"/>
+<path d="M440 368l8 8-8 8-8-8Z" fill="#ffcf52" stroke="#101e2c"/>
+<circle cx="632" cy="376" r="10" stroke="#ffd236" fill="#080523" stroke-width="4"/>
+<circle cx="680" cy="376" r="5" fill="#e0ecf5" stroke="#101e2c" stroke-width="2"/>
+<rect x="64" y="224" width="32" height="32" rx="7" fill="#47e6c5"/><text x="80" y="247" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="20" fill="#101e2c">A</text>
+<rect x="672" y="224" width="32" height="32" rx="7" fill="#ff946b"/><text x="688" y="247" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="20" fill="#101e2c">B</text>
+</svg>

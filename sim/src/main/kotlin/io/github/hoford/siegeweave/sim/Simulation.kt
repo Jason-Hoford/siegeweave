@@ -260,6 +260,19 @@ class Simulation(
         clearLosses()
         decide()
         tick++
+        if (map.lava.isNotEmpty() && tick % LAVA_PHASE == 0) {
+            nav.lavaOpen = !nav.lavaOpen
+            if (!nav.lavaOpen) {
+                for (i in 0 until units.count) {
+                    if (!catalog.units[units.type[i]].air && map.tile(cellOf(units.x[i], units.y[i])) == Tile.LAVA) {
+                        units.hp[i] = 0
+                    }
+                }
+                clearLosses()
+                indexUnits()
+            }
+            refreshTopology()
+        }
     }
 
     // ---- Commands -----------------------------------------------------------------------------------------
@@ -437,8 +450,12 @@ class Simulation(
 
     // ---- Ground -------------------------------------------------------------------------------------------
 
+    /** The first half of each cycle is safe. Tick is part of the lockstep snapshot. */
+    val lavaTicksLeft: Int get() = LAVA_PHASE - tick % LAVA_PHASE
+
     private fun refreshTopology() {
         topologyChanged = false
+        nav.lavaOpen = map.lava.isNotEmpty() && tick / LAVA_PHASE % 2 == 0
         nav.rebuild()
         for (field in slowMilli) field.fill(1000)
         for (s in structureList) {
@@ -702,6 +719,14 @@ class Simulation(
         }
         if (field[cell] == Navigation.UNREACHABLE) return false
         val next = nav.descend(field, cell, units.id[i])
+        if (map.exit[cell] == next) {
+            // Reset interpolation too, so the sprite never travels across the intervening terrain.
+            units.x[i] = Fx.center(next % map.width)
+            units.y[i] = Fx.center(next / map.width)
+            units.lastX[i] = units.x[i]
+            units.lastY[i] = units.y[i]
+            return false
+        }
         if (breaching) {
             val wall = structureAt[next]
             if (wall != null) {
@@ -713,7 +738,14 @@ class Simulation(
                 return false
             }
         }
-        val pace = (pace(i, def).toLong() * slowMilli[team][cell] / 1000).toInt()
+        val speed =
+            if (def.special == UnitSpecial.DASH) {
+                // Phase runners accelerate through hostile drag fields.
+                if (slowMilli[team][cell] < 1000) 1500 else 1000
+            } else {
+                slowMilli[team][cell]
+            }
+        val pace = share(pace(i, def), speed)
         // A line between a point in this cell and one in the next stays inside the two, so nobody clips a wall.
         val dx = Fx.center(next % map.width) + laneX(units.id[i]) - units.x[i]
         val dy = Fx.center(next / map.width) + laneY(units.id[i]) - units.y[i]
@@ -777,7 +809,43 @@ class Simulation(
     private fun runSpecials() {
         for (i in 0 until units.count) {
             val def = catalog.units[units.type[i]]
-            if (def.special != UnitSpecial.JAM || units.cooldown[i] > 0) continue
+            if (units.cooldown[i] > 0) continue
+            if (def.special == UnitSpecial.REPAIR) {
+                var target = -1
+                var missing = 0
+                eachCellWithin(units.x[i], units.y[i], def.specialRange + Fx.ONE) { cell ->
+                    var j = cellHead[cell]
+                    while (j >= 0) {
+                        if (i != j && units.team[i] == units.team[j] && units.hp[j] > 0) {
+                            val lost = catalog.units[units.type[j]].hp - units.hp[j]
+                            if (lost > missing &&
+                                Fx.dist2(units.x[i] - units.x[j], units.y[i] - units.y[j]) <= square(def.specialRange)
+                            ) {
+                                target = j
+                                missing = lost
+                            }
+                        }
+                        j = cellNext[j]
+                    }
+                }
+                if (target >= 0) units.hp[target] += minOf(missing, def.specialPower)
+                units.cooldown[i] = if (target >= 0) def.specialCooldownTicks else SimConfig.TICK_HZ / 4
+                continue
+            }
+            if (def.special == UnitSpecial.BOMB) {
+                val gun =
+                    structureList.firstOrNull {
+                        it.team != units.team[i] && it.hp > 0 && it.def.kind == StructureKind.TURRET &&
+                            Fx.dist2(it.centerX - units.x[i], it.centerY - units.y[i]) <= square(def.specialRange)
+                    }
+                if (gun != null) {
+                    hurt(gun, def.specialPower)
+                    units.cooldown[i] = def.specialCooldownTicks
+                    eventList += BreachBlow(gun.x, gun.y)
+                }
+                continue
+            }
+            if (def.special != UnitSpecial.JAM) continue
             var any = false
             for (s in structureList) {
                 if (s.team == units.team[i] || s.def.kind != StructureKind.TURRET) continue
@@ -1069,6 +1137,8 @@ class Simulation(
     }
 
     companion object {
+        const val LAVA_PHASE = 12 * SimConfig.TICK_HZ
+
         /** Income accumulates in thousandths of a Flux a second, a tick at a time. */
         private const val FLUX_UNIT = 1000 * SimConfig.TICK_HZ
         private const val ZONES = 3

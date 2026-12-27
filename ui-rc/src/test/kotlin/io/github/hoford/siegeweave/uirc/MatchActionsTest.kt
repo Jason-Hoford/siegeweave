@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
 class MatchActionsTest {
     private val content = ContentLoader.load()
     private val sim =
-        Simulation(MatchSetup(content.catalog, content.mission(7), content.difficulty("normal"), 1, 1))
+        Simulation(MatchSetup(content.catalog, content.mission(16), content.difficulty("normal"), 1, 1))
     private val input = MatchUiInput(content.catalog.units.size)
 
     private fun tap(
@@ -59,7 +59,7 @@ class MatchActionsTest {
         val fabricator = sim.catalog.structure("fabricator")
         while (sim.reserveTotal(0) < 3) {
             if (sim.structures.none { it.team == 0 && it.type == fabricator }) {
-                error("mission 7 starts without a fabricator")
+                error("mission 16 starts without a fabricator")
             }
             sim.step()
             check(sim.tick < 10_000)
@@ -86,11 +86,11 @@ class MatchActionsTest {
     fun `the variables name the documents that exist for the state`() {
         val v = MatchVariables(sim, 0)
         v.read(input)
-        assertEquals("palette_07", v.bottomDocument)
+        assertEquals("palette_16", v.bottomDocument)
         assertEquals(v.names.size, v.names.toSet().size)
         input.armyOpen = true
         v.read(input)
-        assertEquals("army_07", v.bottomDocument)
+        assertEquals("army_16", v.bottomDocument)
         input.selected = sim.structures.first { it.team == 0 }.id
         v.read(input)
         assertTrue(v.bottomDocument.startsWith("card_"))

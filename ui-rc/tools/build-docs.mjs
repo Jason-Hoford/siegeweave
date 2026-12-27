@@ -299,6 +299,8 @@ function hud() {
         num(d.v("ones"), 14),
         gap(7),
         showWide(d.v("towing"), 60, 22, bold("TOWING", 10, C.amber)),
+        showWide(d.v("cool"), 74, 30, row([bold("COOL  ", 10, C.cyan), num(d.v("lavaSeconds"), 12), label("s")])),
+        showWide(d.v("hot"), 74, 30, row([bold("HOT  ", 10, C.red), num(d.v("lavaSeconds"), 12), label("s")])),
         showWide(d.v("surging"), 75, 30, row([label("SURGE +"), num(d.v("surge"), 12, C.amber), text("%", 11, C.amber)])),
         showWide(d.v("overload"), 78, 30, bold("CORES FAILING", 10, C.red)),
         stretch(),
@@ -327,12 +329,16 @@ const bar = (children) =>
 
 /** What can be built in a mission: one slot each, in catalog order. */
 const roles = {
+  dart: "Sprint", drone: "Repair", ember: "Bomber",
   skimmer: "Rush", bulwark: "Tank", breaker: "Breach", wisp: "Fly", disruptor: "Jam", aegis: "Shield",
   barrier: "Block", sentinel: "Guard", scatter: "Splash", lance: "Snipe", drag_field: "Slow",
   interceptor: "Anti-air", fabricator: "Train", refinery: "Income",
 };
 
 const tactics = {
+  dart: "Runs 50% faster inside hostile Drag Fields.",
+  drone: "Repairs up to 16 HP on a nearby ally every 1.2s.",
+  ember: "Bombs a turret for 24 damage every 2.4s in flight.",
   skimmer: "Fast ground runner. Send a group through gaps.",
   bulwark: "Slow and tough. Lead with it to draw fire.",
   breaker: "Hits blocking walls for 45 damage every second.",
@@ -350,6 +356,9 @@ const tactics = {
 };
 
 const matchups = {
+  dart: ["Drag Fields", "Scatter"],
+  drone: ["Armored packs", "Focused fire"],
+  ember: ["Ground batteries", "Interceptors"],
   skimmer: ["Open paths, slow guns", "Scatter, Drag Fields"],
   bulwark: ["Light fire, front lines", "Lance, stacked guns"],
   breaker: ["Walls, long detours", "Drag + Sentinels"],
@@ -366,14 +375,93 @@ const matchups = {
   refinery: ["Ore-rich areas", "Long tow routes"],
 };
 
+function guideHeader(mode) {
+  const tabs = ["units", "structures", "controls", "strategy"];
+  return row([
+    bold("FIELD GUIDE", 18), gap(20),
+    ...tabs.flatMap((id) => [button(id.toUpperCase(), "guide", { value: id, width: 116, height: 38, size: 12, color: mode === id ? C.accent : C.bar }), gap(8)]),
+    gap(10), button("BACK", "back", { width: 98, height: 38, size: 12 }),
+  ]);
+}
+
+// Reuse the campaign guide's route and defense marker over the live terrain layout.
+function strategyMap(m) {
+  const svg = readFileSync(join(contentDir, "../docs/campaign", m.number + ".svg"), "utf8");
+  const [, x, y, radius] = svg.match(/<circle cx="(\d+)" cy="(\d+)" r="(\d+)" fill="#47e6c5"/);
+  const paths = [...svg.matchAll(/<polyline points="([^"]+)"/g)].map(match => "M" + match[1].split(" ").join(" L"));
+  const map = landscape(m, 222, Math.round(222 * m.grid.length / m.grid[0].length));
+  const stroke = (color, strokeWidth) => ({ paint: { ops: [{ color }, { style: "stroke" }, { strokeWidth }] } });
+  map.canvas.commands.push(
+    { scale: { sx: 1/16, sy: 1/16, pivotX: 0, pivotY: 0 } },
+    stroke(C.rival, 7), { drawPath: { path: paths.join(" ") } },
+    stroke(C.cyan, 6), { drawCircle: { cx: +x, cy: +y, radius: +radius } },
+  );
+  return map;
+}
+
+function strategyGuides() {
+  const source = readFileSync(join(contentDir, "../docs/CAMPAIGN-GUIDE.md"), "utf8");
+  const general = [
+    ["PLAN", "Start strong", "refinery", [
+      ["Opening budget", "With an empty base, buy a Refinery (80), a Fabricator (150) and a Sentinel (50). That leaves 20 Flux. Tow landed ore home for 60, or 120 for rich ore."],
+      ["Solo rhythm", "Mark the last bend and a short ore route. Deliver a load, check the approach, build or upgrade, then check Army. Heal near your core."],
+      ["Two pilots", "Share one wallet and reserve. Agree who launches. One pilot builds and deploys while the other mines and watches rival production. Call out purchases."],
+    ]],
+    ["DEFEND", "Hold the lane", "sentinel", [
+      ["Shape the route", "Overlap two guns on a bend. Extend a short wall from the rocks. Leave both armies a path and check the route dots after every build."],
+      ["Ground waves", "Use Scatter on packs and Lance on armor. Drag slows Breakers but speeds up Darts. Focus fire to beat Menders. Spread guns against Disruptors."],
+      ["Air and ore", "Wisps fly over walls. Embers bomb guns. Cover the direct line with Interceptors or level 3 Sentinels. Both can also guard ore from the enemy ship."],
+    ]],
+    ["ATTACK", "Send a wave", "bulwark", [
+      ["Watch the first push", "Try 25% to test a lane. Save 50% or all for an opening. Bulwarks absorb fire. Skimmers can overtake them. Add Breakers for walls or Wisps for an open sky."],
+      ["Keep producing", "Disruptors jam guns. Aegis shields nearby troops, but shields do not stack. Finish a unit before switching type or lose progress. Launch before reserve hits 300."],
+      ["Beat the clock", "Every three minutes, ore pays more and factories speed up. Both cores lose health after 15 minutes. If you are behind, press the attack."],
+    ]],
+  ];
+  const pages = [...general.map(([label]) => label), ...missions.map(m => pad2(m.number))];
+  for (const [i, label] of pages.entries()) {
+    const d = new Doc("guide_strategy_" + label, 800, 360);
+    const m = missions[i - general.length];
+    const set = m ? Math.floor((m.number - 1) / 7) : 0;
+    const visible = [...pages.slice(0, 3), ...pages.slice(3 + set * 7, 10 + set * 7)];
+    const nav = row([
+      button("<", "guide", { value: "strategy_" + pad2(((set + 2) % 3) * 7 + 1), width: 40, height: 36, describe: "Previous set" }), gap(6),
+      ...visible.flatMap(page => [
+      button(page, "guide", { value: "strategy_" + page, width: page.length > 2 ? 78 : 50,
+        height: 36, size: 12, color: page === label ? C.accent : C.button }), gap(6),
+    ]),
+      button(">", "guide", { value: "strategy_" + pad2(((set + 1) % 3) * 7 + 1), width: 40, height: 36, describe: "Next set" }),
+    ]);
+    const title = m ? m.name : general[i][1];
+    const intro = m ? [
+      strategyMap(m), vgap(6), text("Orange line   /   Ground route", 11, C.amber),
+      text("Teal ring   /   Defend here", 11, C.cyan),
+    ] : [picture(general[i][2], 112), vgap(8), text("Use arrows to browse all 3 sets.", 12, C.soft)];
+    const sections = m ? source.split("## " + m.number + " · " + title)[1].split("\n## ")[0]
+      .split("\n").filter(line => line.startsWith("**")).map(line => {
+        const [, heading, body] = line.split("**");
+        const tip = body.startsWith(" — ") ? body.slice(3) : heading + body;
+        return [heading, tip[0].toUpperCase() + tip.slice(1)];
+      }) : general[i][3];
+    if (sections.length !== 3) throw Error("Missing guide sections for " + title);
+    const notes = sections.flatMap(([heading, body], index) => [
+      ...(index ? [vgap(7)] : []),
+      bold(upper(heading), 11, index === 2 ? C.amber : C.cyan), vgap(2),
+      text(body, 12, C.text, { modifiers: [{ width: 504 }] }),
+    ]);
+    add(d, fullScreen([
+      guideHeader("strategy"), vgap(8), nav, vgap(10),
+      row([
+        column([bold(title, 19), vgap(10), ...intro], { horizontalAlignment: "center", modifiers: [{width: 228}] }),
+        gap(18), column(notes, {modifiers: [{width: 508}]}),
+      ], { modifiers: [{ height: 236 }] }),
+    ], "#FA061121"));
+  }
+}
+
 function fieldGuide(mode) {
   const d = new Doc('guide_' + mode, 800, 360);
-  const tabs = ["units", "structures", "controls"];
-  const head = row([
-    bold("FIELD GUIDE", 19), gap(28),
-    ...tabs.flatMap((id) => [button(id.toUpperCase(), "guide", { value: id, width: 126, height: 38, size: 12, color: mode === id ? C.accent : C.bar }), gap(8)]),
-    gap(20), button("BACK", "back", { width: 106, height: 38, size: 12 }),
-  ]);
+  const head = guideHeader(mode);
   const controls = [
     ["skimmer", "Fly", "Drag on the left. Return to center or lift to stop.", "Steering cancels pending build destinations."],
     ["barrier", "Build", "Pick a structure and tap a tile. Drag to queue more.", "RT builds under you. LT upgrades the tile."],
@@ -382,11 +470,11 @@ function fieldGuide(mode) {
     ["fabricator", "Train", "Tap a Fabricator or use Interact over it.", "Cycle with LB / RB. Interact again to confirm."],
     ["bulwark", "Launch", "Open ARMY to choose troops from reserve.", "Cycle with LB / RB. Press Army again to send."],
   ];
-  const compact = mode === "structures";
-  const data = mode === "controls" ? controls : (compact ? structures : units).map((item) => [
+  const compact = mode !== "controls";
+  const data = mode === "controls" ? controls : (mode === "structures" ? structures : units).map((item) => [
     item.id, item.name + "  /  " + roles[item.id], tactics[item.id],
-    compact ? item.tiers[0].cost + " Flux" :
-      item.hp + " HP    /    " + item.impact + " core damage    /    " + item.production + "s to train",
+    mode === "structures" ? item.tiers[0].cost + " Flux" :
+      item.hp + " HP   " + item.impact + " HIT   " + item.production + "s",
   ]);
   const card = ([id, name, tip, detail]) => row([
     picture(id, compact ? 38 : 44), gap(8),
@@ -400,7 +488,17 @@ function fieldGuide(mode) {
     ]),
   ], { modifiers: [{ width: 372 }, { height: compact ? 60 : 82 }, { background: C.card }, { padding: 8 }] });
   const rows = [];
-  for (let i = 0; i < data.length; i += 2) rows.push(vgap(8), row([card(data[i]), gap(8), card(data[i + 1])]));
+  if (mode === "units") {
+    for (let i = 0; i < data.length; i += 3) rows.push(vgap(7), row(data.slice(i, i + 3).flatMap(([id, name, tip, detail]) => [
+      column([
+        row([picture(id, 28), gap(6), column([bold(name, 12, C.cyan), text(detail, 10, C.amber)])]),
+        vgap(3), text(tip, 10, C.text, { modifiers: [{width: 230}] }),
+        vgap(2), text("Weak to " + matchups[id][1], 10, C.soft),
+      ], { modifiers: [{width: 248}, {height: 88}, {background: C.card}, {padding: 7}] }), gap(6),
+    ])));
+  } else {
+    for (let i = 0; i < data.length; i += 2) rows.push(vgap(8), row([card(data[i]), gap(8), card(data[i + 1])]));
+  }
   add(d, fullScreen([head, ...rows], "#ED061121"));
 }
 
@@ -681,11 +779,11 @@ const symbol = (name, size) => ({
 });
 
 /** Build the little prints from the actual map. Only solid terrain, crossings and bases are inked. */
-function landscape(m) {
+function landscape(m, width = 134, height = 52) {
   const colors = ["#AE6947", "#50866A", "#759DB6", "#92A658", "#68B6C1", "#8B80C6", "#9963BE"];
   const color = colors[(m.number - 1) % colors.length];
   const commands = [{ scale: { sx: "width / " + m.grid[0].length, sy: "height / " + m.grid.length, pivotX: 0, pivotY: 0 } }];
-  for (const [match, ink] of [[/#+/g, color], [/=+/g, "#040C18"], [/[12]+/g, "#CCB68E"], [/A+/g, "#41BEFF"], [/B+/g, "#FFA02C"]]) {
+  for (const [match, ink] of [[/#+/g, color], [/=+/g, "#040C18"], [/[12]+/g, "#CCB68E"], [/A+/g, "#41BEFF"], [/B+/g, "#FFA02C"], [/P/g, "#C67CFF"], [/Q/g, "#FFD236"], [/~+/g, "#FF5034"], [/R/g, "#28DFDA"]]) {
     let path = "";
     m.grid.forEach((line, y) => {
       for (const run of line.matchAll(match)) {
@@ -695,14 +793,16 @@ function landscape(m) {
     });
     if (path) commands.push({ paint: { ops: [{ color: ink }, { style: "fill" }] } }, { drawPath: { path: path.trim() } });
   }
-  return { canvas: { modifiers: [{ width: 134 }, { height: 52 }, { background: "#0B192A" }], commands } };
+  return { canvas: { modifiers: [{ width }, { height }, { background: "#0B192A" }], commands } };
 }
 
-function missionSelect() {
-  const d = new Doc("missions", 800, 360);
+const sets = ["First Light", "Rift Circuit", "Ashen Stars"];
+function missionSelect(set) {
+  const d = new Doc("missions_" + (set + 1), 800, 360);
+  const group = missions.slice(set * 7, set * 7 + 7);
   const rows = [];
-  for (let i = 0; i < missions.length; i += 4) {
-    const cells = missions.slice(i, i + 4).flatMap((m) => [
+  for (let i = 0; i < group.length; i += 4) {
+    const cells = group.slice(i, i + 4).flatMap((m) => [
       button("", "mission", {
         describe: m.name,
         value: m.number,
@@ -727,7 +827,9 @@ function missionSelect() {
     rows.push(row(cells), vgap(8));
   }
   add(d, fullScreen([
-    row([bold("CAMPAIGN", 20), gap(14), rule(1, 18, C.ally), gap(14), text("Win solo or in co-op to unlock the next mission.", 12, C.soft)]),
+    row(sets.flatMap((name, i) => [button((i + 1) + "   /   " + upper(name), "chapter", {
+      value: i + 1, width: 202, height: 37, size: 13, color: i === set ? C.accent : C.bar,
+    }), gap(8)])),
     vgap(10),
     ...rows,
     row([button("BACK", "back", { width: 130, height: 38, size: 12 }), gap(10), button("SETTINGS", "settings", { width: 130, height: 38, size: 12 })]),
@@ -796,7 +898,9 @@ function briefing(m) {
       vgap(4),
       ...difficultyNotes(d, "income", m.rival.income ?? 1),
       vgap(10),
-      row([button("BACK", "back", { width: 96 }), gap(10), button("START", "start", { width: inner - 106, color: C.accent, glyph: "play" })]),
+      row([button("BACK", "back", { width: 76, size: 12 }), gap(6),
+        button("STRATEGY", "guide", { value: "current", width: 108, size: 12 }), gap(6),
+        button("START", "start", { width: inner - 196, size: 12, color: C.accent, glyph: "play" })]),
     ]),
   );
 }
@@ -818,7 +922,7 @@ function lobbyCoop() {
       row([bold("CO-OP LOBBY", 19), stretch(), text("PING ", 10, C.soft), num(d.v("rtt"), 12), text(" ms", 10, C.soft)], {
         modifiers: [{ width: inner }],
       }),
-      text("Shared Flux and core. Rival earns more than in solo.", 11, C.soft),
+      text("Shared Flux, reserve and core. Agree who launches.", 11, C.soft),
       vgap(8),
       row([
         button("<", "mission_prev", { width: 44, height: 38, dim: guest }),
@@ -828,7 +932,7 @@ function lobbyCoop() {
         gap(12),
         button(">", "mission_next", { width: 44, height: 38, dim: guest }),
       ]),
-      ...missions.map((m) => showTall(d.v(`is_${m.number}`), inner, 18, text(m.name, 13, C.amber))),
+      ...missions.map((m) => showTall(d.v(`is_${m.number}`), inner, 18, text(sets[Math.floor((m.number - 1) / 7)] + "  /  " + m.name, 13, C.amber))),
       vgap(8),
       difficultyChoice(d, guest),
       vgap(4),
@@ -837,9 +941,9 @@ function lobbyCoop() {
       readiness("PARTNER  ", d.v("partnerReady"), C.ally),
       vgap(10),
       row([
-        button("LEAVE", "leave", { width: 96, color: C.danger }),
-        gap(10),
-        button("READY", "ready_toggle", { width: 170, color: C.accent, mark: meReady }),
+        button("LEAVE", "leave", { width: 76, size: 12, color: C.danger }), gap(6),
+        button("STRATEGY", "guide", { value: "current", width: 108, size: 12 }), gap(6),
+        button("READY", "ready_toggle", { width: inner - 196, size: 12, color: C.accent, mark: meReady }),
       ]),
     ]),
   );
@@ -929,7 +1033,8 @@ function pause() {
       showWide(d.v("leader", 1), 160, 44, row([gap(10), button("RESTART", "retry", { width: 150 })])),
     ]),
     vgap(10),
-    button("FIELD GUIDE", "guide", { value: "units", width: 310 }), vgap(10),
+    row([button("FIELD GUIDE", "guide", { value: "units", width: 150 }), gap(10),
+      button("STRATEGY", "guide", { value: "current", width: 150 })]), vgap(10),
     row([button("SETTINGS", "settings", { width: 150 }), gap(10), button("QUIT", "quit", { width: 150, color: C.danger })]),
   ]);
 }
@@ -1087,8 +1192,9 @@ for (const [id, message] of Object.entries(HINTS)) hint(id, message);
 title();
 planBar(true);
 planBar(false);
+strategyGuides();
 for (const mode of ["units", "structures", "controls"]) fieldGuide(mode);
-missionSelect();
+sets.forEach((_, i) => missionSelect(i));
 for (const m of missions) briefing(m);
 lobbyCoop();
 connecting();

@@ -25,6 +25,9 @@ enum class Tile {
 
     /** A console that swaps which bridge group is up. A ship works it from above. */
     RELAY,
+    PORTAL_P,
+    PORTAL_Q,
+    LAVA,
     ;
 
     val bridge: Boolean get() = this == BRIDGE_1 || this == BRIDGE_2
@@ -37,6 +40,7 @@ enum class Tile {
  * ```
  * .  open ground        #  rock            -  roadway (no building)
  * *  mineral site       +  rich site       A  allied core    B  rival core
+ * P and Q  matched warp gates     ~  periodic lava crossing
  * 1  bridge, up first   2  bridge, down first   =  chasm     R  bridge relay
  * ```
  */
@@ -58,9 +62,17 @@ class BattleMap(
     val oreSites: IntArray = cellsWhere { it.ore }
     val oreZone: IntArray
     val relays: IntArray = cellsWhere { it == Tile.RELAY }
+    val lava = cellsWhere { it == Tile.LAVA }
+    val portals = cellsWhere { it == Tile.PORTAL_P || it == Tile.PORTAL_Q }
+    val exit = IntArray(cells) { -1 }
     val hasBridges: Boolean = tiles.any { it.bridge }
 
     init {
+        for (kind in listOf(Tile.PORTAL_P, Tile.PORTAL_Q)) {
+            val ends = portals.filter { tile(it) == kind }
+            require(ends.isEmpty() || ends.size == 2) { "$kind must have two endpoints" }
+            for (cell in ends) exit[cell] = ends.first { it != cell }
+        }
         for (team in 0 until SimConfig.TEAMS) {
             val core = cellsWhere { it == coreTile(team) }
             require(core.size == CORE_TILES * CORE_TILES) { "core ${"AB"[team]} must be 4 tiles, not ${core.size}" }
@@ -121,8 +133,11 @@ class BattleMap(
     fun walkable(
         cell: Int,
         bridgeUp: Int,
+        lavaOpen: Boolean = false,
     ): Boolean =
         when (val t = tiles[cell]) {
+            Tile.LAVA -> lavaOpen
+            Tile.PORTAL_P, Tile.PORTAL_Q -> true
             Tile.BRIDGE_1 -> bridgeUp == 0
             Tile.BRIDGE_2 -> bridgeUp == 1
             else -> walkableTile(t)
@@ -143,7 +158,7 @@ class BattleMap(
         val DX: IntArray = intArrayOf(1, 0, -1, 0)
         val DY: IntArray = intArrayOf(0, 1, 0, -1)
 
-        private const val LEGEND = ".-#*+AB12=R"
+        private const val LEGEND = ".-#*+AB12=RPQ~"
         private val TILES =
             arrayOf(
                 Tile.OPEN,
@@ -157,6 +172,9 @@ class BattleMap(
                 Tile.BRIDGE_2,
                 Tile.CHASM,
                 Tile.RELAY,
+                Tile.PORTAL_P,
+                Tile.PORTAL_Q,
+                Tile.LAVA,
             )
 
         /** Reads a map. Throws [IllegalArgumentException] naming what is wrong. */

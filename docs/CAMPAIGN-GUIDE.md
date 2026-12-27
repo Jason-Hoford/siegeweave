@@ -18,6 +18,9 @@ Put two guns where their ranges overlap on a turn. Extend a short wall from the 
 | Packs of Skimmers | Add Scatter at the turn. A Drag Field keeps the pack in range longer. |
 | Bulwarks or Breakers | Give a Lance a long view down the lane. Earlier in the campaign, overlap upgraded Sentinels. Slow Breakers before they start drilling. |
 | Wisps | Put an Interceptor on the direct line to your core. A level 3 Sentinel also hits air. |
+| Darts racing through Drag Fields | Move the slow field off their lane and overlap Scatter with Sentinels. |
+| Menders repairing a column | Concentrate fire at one bend to finish units between repairs. |
+| Embers bombing turrets | Cover the direct flight path with overlapping Interceptors. |
 | Disruptors silencing the front gun | Cover the same lane from farther back with another gun. |
 | Enemy ship stealing ore | Cover the pickup with a Sentinel or Interceptor. Scatter and Lance cannot hit ships. |
 
@@ -35,6 +38,14 @@ Every three minutes, ore value and factory speed rise. Use the extra income to e
 ## Reading the maps
 
 **A** is home and **B** is the rival. Orange traces one possible opening ground route from B. The teal circle marks a suggested area to defend. Purple dashes show the direct air approach. White dots mark ore sites, gold diamonds rich sites and blue diamonds bridge relays. The maps show terrain and routes with starting buildings factored into the path. Check the in-game route dots after building because paths can change.
+
+Violet and gold rings are separate pairs of two-way gates. Ground troops jump automatically when the other end shortens their route. Ships and air units fly past. Orange route segments stop at the entrance and resume at the exit.
+
+Lava channels start cool and blue for 12 seconds, then turn red for 12 seconds. They flash for the last three seconds of each phase. Troops still on a melting crossing are lost. A longer permanent path must stay open. The maps show the opening route.
+
+Each mission offers up to six troop types. A Dart gains 50% speed in an enemy Drag Field. Mender drones travel on the ground and repair one nearby ally for up to 16 HP every 1.2 seconds. Ember bombers hit a turret for 24 damage every 2.4 seconds while in range. They still damage the core if they get through.
+
+# Set 1 · First Light
 
 ## 1 · First Outpost
 
@@ -86,9 +97,41 @@ Every three minutes, ore value and factory speed rise. Use the extra income to e
 
 **Co-op** — one ship contests rich ore while the other protects the return route. If the middle becomes too costly, collect on your side until you can cover it.
 
-## 6 · Relay Junction
+## 6 · Needle Eye
 
-![Relay Junction opening approach](campaign/6.svg)
+![Needle Eye opening approach](campaign/6.svg)
+
+**Open** — Buy a Refinery, Fabricator and Sentinel. The twin rocks split the waist. Start on the inner edge of the upper lane and cover both branches with Scatter.
+
+**Attack** — Send Darts through enemy Drag Fields for a speed boost. If the rival switches to Scatter, add Bulwarks to soak the first volley.
+
+**Co-op** — Have one pilot mine while the builder watches which branch gets the heavier wave.
+
+## 7 · Folded Coast
+
+![Folded Coast opening approach](campaign/7.svg)
+
+**Open** — Both cores are up north. Put guns on the home side of the violet gate. Save 80 for a Refinery and 150 for a Fabricator.
+
+**Attack** — Rush the short gate lane with Darts. When the exit fills with guns, switch to Wisps or use Breakers against walls.
+
+**Co-op** — Keep one pilot near the gate. The miner can fly across the split for rich ore.
+
+# Set 2 · Rift Circuit
+
+## 8 · Halo Clinic
+
+![Halo Clinic opening approach](campaign/8.svg)
+
+**Open** — Guard the opening on the left of the ring. A Lance behind your Sentinel can finish heavy units before Menders repair them.
+
+**Attack** — Build a second factory for Menders. Mix them with Bulwarks. Skimmers and Darts can outrun their repair range.
+
+**Co-op** — One pilot watches the upper and lower arcs while the other hauls and manages production.
+
+## 9 · Relay Junction
+
+![Relay Junction opening approach](campaign/9.svg)
 
 **Open** with the basic setup and cover the upper crossing first. Keep a second line where both routes converge near home. Fly over a relay and use Switch when the active bridge is clear. A ground unit on the closing bridge or a blocked replacement route prevents the swap.
 
@@ -96,12 +139,124 @@ Every three minutes, ore value and factory speed rise. Use the extra income to e
 
 **Co-op** — one pilot owns the switch and calls the crossing before the other deploys. Avoid stranding your best guns on the quiet side.
 
-## 7 · Twin Foundries
+## 10 · Molten Hour
 
-![Twin Foundries opening approach](campaign/7.svg)
+![Molten Hour opening approach](campaign/10.svg)
+
+**Open** — Keep one gun back where the long routes meet. Blue lava is safe for 12 seconds. It flashes before turning red and destroying troops still on it.
+
+**Attack** — Start Darts as the crossing cools. Save slow units for the long route if you see flashes. Wisps cross at any time.
+
+**Co-op** — Call the color change before your partner launches. Cover both ends of the divide.
+
+## 11 · Inside Out
+
+![Inside Out opening approach](campaign/11.svg)
+
+**Open** — You are in the middle. Build a short ore loop inside the rings. Keep an Interceptor between your core and the upper left corner.
+
+**Attack** — Watch where the purple gate deposits your troops. Use Breakers against walls at the exit or send Wisps across the rings.
+
+**Co-op** — Leave one builder inside the spiral. The other pilot can fly over the rings to mine.
+
+## 12 · Split Decision
+
+![Split Decision opening approach](campaign/12.svg)
+
+**Open** — Cover the gate by the upper bridge. Keep a second Sentinel near home because switching to the lower bridge can bypass your first line.
+
+**Attack** — Fly to a relay and switch when the bridge clears. Send Darts through a slow field or Bulwarks with Menders through heavy fire.
+
+**Co-op** — Call out a switch first. The pilot watching the far bank chooses when to launch.
+
+## 13 · Lost Satellites
+
+![Lost Satellites opening approach](campaign/13.svg)
+
+**Open** — The violet gate is your only ground link to the middle island. Guard its home exit and cover the direct air line separately.
+
+**Attack** — Both gate pairs work in either direction. Escort Bulwarks with Menders through the middle, or send Wisps if the enemy lacks air defense.
+
+**Co-op** — One pilot funds a refinery on the central island. The other guards the home gate.
+
+## 14 · Clockwork Reef
+
+![Clockwork Reef opening approach](campaign/14.svg)
+
+**Open** — Your core is at the top. Defend the last bend inside the wheel. The two blue cuts disappear together, sending troops around the rim.
+
+**Attack** — Launch Darts early in the blue phase. Aegis helps a slower ground column survive the detour. Do not wait on flashing lava.
+
+**Co-op** — Split the two spokes between pilots. Agree who deploys and who buys the next gun.
+
+# Set 3 · Ashen Stars
+
+## 15 · Ashfall
+
+![Ashfall opening approach](campaign/15.svg)
+
+**Open** — Place a Sentinel on the ground approach and save 90 for an Interceptor. Ember bombers damage turrets beneath their flight path.
+
+**Attack** — Send Embers over ground guns. When air defenses spread across the diagonal, push Bulwarks and Menders around the craters.
+
+**Co-op** — One pilot checks the flight path while the other collects ore and covers the ground lane.
+
+## 16 · Twin Foundries
+
+![Twin Foundries opening approach](campaign/16.svg)
 
 **Open** with 420 Flux, a refinery and one working Fabricator against two enemy factories. A second Fabricator, two Sentinels and an Interceptor cost 340, leaving 80 for a Drag Field or an upgrade. Cover the direct air route from the upper right and place ground guns where the approach narrows near home.
 
 **Attack** while the rival still relies on its two starting Sentinels. Try Wisps if there is no air coverage. As the rival adapts, keep one factory on durable troops and use the other for Disruptors or Aegis. Watch the next wave before spending on another factory.
 
 **Co-op** — the home pilot covers the first rush and launches. The other takes safe rich ore and checks enemy defenses. If the opening fails, spend the next haul on the counter to whichever troop reached your core.
+
+## 17 · Twin Vortices
+
+![Twin Vortices opening approach](campaign/17.svg)
+
+**Open** — The gate exits almost beside your core. Put two Sentinels around the exit and leave room for a third. Keep an Interceptor on the horizontal air lane.
+
+**Attack** — A short gate jump favors a massed ground rush. Add Disruptors to jam clustered turrets and Menders to keep the column alive.
+
+**Co-op** — Keep one pilot at the exit. The second can mine outside the vortex and call incoming bombers.
+
+## 18 · Piano Teeth
+
+![Piano Teeth opening approach](campaign/18.svg)
+
+**Open** — Guard the home end of the teeth. Cover the straight blue lane and its first detour with overlapping guns. The entire row melts together.
+
+**Attack** — Start Darts just before the crossings cool. During red phases, use Embers or let Menders escort a winding ground wave.
+
+**Co-op** — One pilot calls the lava cycle. The other checks for enemy Interceptors and changes production.
+
+## 19 · Switchyard
+
+![Switchyard opening approach](campaign/19.svg)
+
+**Open** — The upper bridge leads toward the violet gates. The lower route favors gold. Defend your last stretch and keep a pilot near a relay.
+
+**Attack** — Switch before a wave reaches the bridge to redirect both sides. If the rival guards both exits, test the sky with Wisps.
+
+**Co-op** — Only one pilot switches. The other reports which bridge is clear and launches the reserve.
+
+## 20 · Glass Serpent
+
+![Glass Serpent opening approach](campaign/20.svg)
+
+**Open** — Build near the upper left core. Place a Lance along the first cut and a Sentinel on the bend. Keep an Interceptor ready for Embers.
+
+**Attack** — Send Darts before a cool phase. A slow wave may miss the last cut, so back it with Disruptors or attack from the air.
+
+**Co-op** — One pilot covers the first bend. The other counts the flashes and picks the launch window.
+
+## 21 · Black Sun
+
+![Black Sun opening approach](campaign/21.svg)
+
+**Open** — Defend the left gate exit and the approach from the middle. Keep Interceptors spread along the direct line so one bomber cannot reach every gun at once.
+
+**Attack** — Build a mixed column of Bulwarks, Aegis and Menders. Test a blue cut early. Use Ember runs to soften the rival battery before committing the reserve.
+
+**Co-op** — Assign one pilot to the rim and one to the center. Call out red crossings and save enough Flux to replace a lost gun.

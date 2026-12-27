@@ -58,6 +58,9 @@ enum class UnitSpecial {
 
     /** Cuts the damage taken by allies near it. */
     SHIELD,
+    DASH,
+    REPAIR,
+    BOMB,
 }
 
 class UnitDef(

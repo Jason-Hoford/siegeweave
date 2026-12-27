@@ -479,12 +479,16 @@ class Commander(
         val area = theirs.count { it.stats.splash > 0 }
         val antiAir = theirs.count { it.stats.targets and Targets.AIR != 0 }
         val guns = theirs.count { it.def.kind == StructureKind.TURRET }
+        val slows = theirs.count { it.def.kind == StructureKind.SLOW }
         val walls = theirs.count { it.def.kind == StructureKind.BARRIER }
         val weights =
             IntArray(sim.catalog.units.size) { i ->
                 val def = sim.catalog.units[i]
                 when {
                     !sim.mission.units[i] -> 0
+                    def.special == UnitSpecial.DASH -> if (slows > 0 || sim.map.lava.isNotEmpty()) 5 else 2
+                    def.special == UnitSpecial.REPAIR -> if (guns >= 3) 3 else 1
+                    def.special == UnitSpecial.BOMB -> if (antiAir < 2 && guns >= 2) 5 else 1
                     def.air -> maxOf(0, 4 - 2 * antiAir)
                     def.special == UnitSpecial.BREACH -> 1 + walls / 8
                     def.special == UnitSpecial.JAM -> if (guns >= 5) 2 else 0
@@ -513,6 +517,12 @@ class Commander(
             strength += sim.reserve(team, i) * sim.catalog.units[i].productionTicks / SimConfig.TICK_HZ
         }
         val needed = skill.attackStrength * (10 + 4 * minOf(attacks, 12)) / 10 * 1000 / maxOf(1, profile.attack)
+        // Stage a reserve for the next crossing, but never idle a full factory.
+        if (sim.map.lava.isNotEmpty() && !sim.nav.lavaOpen &&
+            sim.lavaTicksLeft < 5 * SimConfig.TICK_HZ && sim.reserveTotal(team) < sim.rules.reserveCap
+        ) {
+            return
+        }
         if (strength < needed && sim.reserveTotal(team) < sim.rules.reserveCap) return
         var room = sim.rules.activeCap - sim.active(team)
         val counts =

@@ -13,14 +13,25 @@ class Progress(
     private val best = IntArray(missions + 1)
 
     init {
-        saved?.split(',')?.forEachIndexed { i, text ->
-            if (i < missions) best[i + 1] = (text.trim().toIntOrNull() ?: 0).coerceIn(0, HARDEST)
+        val scores = saved?.split(',').orEmpty()
+        val legacy = missions == 21 && scores.size == 7
+        scores.forEachIndexed { i, text ->
+            val slot =
+                if (legacy && i == 5) {
+                    9
+                } else if (legacy && i == 6) {
+                    16
+                } else {
+                    i + 1
+                }
+            if (slot <= missions) best[slot] = (text.trim().toIntOrNull() ?: 0).coerceIn(0, HARDEST)
         }
     }
 
     fun won(mission: Int): Int = best.getOrElse(mission) { 0 }
 
-    fun unlocked(mission: Int): Boolean = mission in 1..missions && (unlockAll || mission == 1 || best[mission - 1] > 0)
+    fun unlocked(mission: Int): Boolean =
+        mission in 1..missions && (unlockAll || mission == 1 || best[mission] > 0 || best[mission - 1] > 0)
 
     /** The last mission that can be played. */
     val highestUnlocked: Int get() = (missions downTo 1).first { unlocked(it) }

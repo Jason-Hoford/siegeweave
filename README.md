@@ -1,10 +1,20 @@
 # Siegeweave Forge
 
-**[Download the Android APK (5 MB)](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-4.5/Siegeweave-Forge-4.5.apk)** · [Watch the 20-second comparison](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-1/Before-and-after.mp4) · [Gameplay at normal speed](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-1/Real-Time.mp4)
+## Forge 5.0 · 21-mission playtest
 
-## Forge 4.5 · Controller update
+Build with `./gradlew :app:assembleForge`. Install `app/build/outputs/apk/forge/app-forge.apk` on **both** devices for co-op. Install over 4.6 with the same signing key to keep campaign progress. Wins on Relay Junction and Twin Foundries move to missions 9 and 16. New missions unlock as you win the preceding battle.
 
-Install the APK above over the previous Forge test build to keep your progress. **Both phones need Forge 4.5 for co-op.**
+Choose a set on the campaign screen. Each introduces a new troop, with up to six types available in any battle.
+
+| Set | Missions | What to watch for |
+| --- | --- | --- |
+| First Light | 1–7 | Darts accelerate in hostile Drag Fields. Watch the exits of matching gates. |
+| Rift Circuit | 8–14 | Menders repair nearby troops. Watch the countdown before launching across blue lava. |
+| Ashen Stars | 15–21 | Ember bombers attack turrets. Cover the direct flight path while defending ground detours. |
+
+**[Archived Forge 4.5 APK (5 MB)](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-4.5/Siegeweave-Forge-4.5.apk)** · [Watch the 20-second comparison](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-1/Before-and-after.mp4) · [Gameplay at normal speed](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-1/Real-Time.mp4)
+
+## Controller setup
 
 | Default controls | Action |
 | --- | --- |
@@ -33,15 +43,17 @@ Install the APK above over the previous Forge test build to keep your progress. 
 
 **Adjust steering.** Settings now offers a larger joystick and higher sensitivity. The stick stays anchored while you drag. Steering cancels older unsent build destinations. Tapping the idle joystick no longer queues a building under your finger.
 
-**Check the Field Guide** from the title screen or Pause. All six troops and eight structures have strengths and weaknesses. Combat animations and troop damage are unchanged.
+**Check the Field Guide** from the title screen or Pause. Compare all nine troops and eight structures before choosing your production.
 
 ![Troop matchups](docs/forge/field-guide.png)
 
 ### Campaign strategy and balance
 
-[Read the solo and co-op guide for all seven missions](docs/CAMPAIGN-GUIDE.md) for opening purchases, attack timing, tower counters and ways to split duties.
+[Read the solo and co-op guide for all 21 missions](docs/CAMPAIGN-GUIDE.md) for opening purchases, attack timing, tower counters and ways to split duties.
 
 **Stuck on Counterstrike?** You start with a refinery. Put two Sentinels where their fire overlaps, leave a gap in the barriers and place a Drag Field ahead of it. Breakers slow on the approach and drill at full speed once they reach a wall.
+
+**Forge 5.0 playtest** — Open **Field Guide → Strategy** for Plan, Defend, Attack and maps 01–21. Use **Strategy** in the solo briefing, co-op lobby or Pause menu to jump to the selected mission. Back returns to the previous screen. Browsing a guide page does not select a different mission.
 
 The current source gives the rival an opening delay of 8 seconds on Easy, 6 on Normal and 4 on Hard. Starting Flux and passive income are tuned separately for solo and co-op. Both phones need matching game content. These changes require a new build and are not in the linked 4.5 APK.
 

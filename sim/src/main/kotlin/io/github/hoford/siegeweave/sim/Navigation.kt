@@ -16,6 +16,7 @@ class Navigation(
 
     /** Bridge group that is up: 0 or 1. */
     var bridgeUp: Int = 0
+    var lavaOpen = false
 
     /** `distance[team][cell]`: steps to that team's goal, or [UNREACHABLE]. */
     val distance = Array(SimConfig.TEAMS) { IntArray(map.cells) }
@@ -26,7 +27,7 @@ class Navigation(
     private val buckets = Array(breachCost + 2) { IntArray(map.cells * 4) }
     private val bucketSize = IntArray(breachCost + 2)
 
-    fun open(cell: Int): Boolean = occupied[cell] == 0 && map.walkable(cell, bridgeUp)
+    fun open(cell: Int): Boolean = occupied[cell] == 0 && map.walkable(cell, bridgeUp, lavaOpen)
 
     /** Works every field out again. */
     fun rebuild() {
@@ -42,6 +43,7 @@ class Navigation(
         goals: IntArray,
         extra: Int,
         up: Int,
+        cool: Boolean = lavaOpen,
     ) {
         out.fill(UNREACHABLE)
         var head = 0
@@ -53,6 +55,11 @@ class Navigation(
         }
         while (head < tail) {
             val cell = queue[head++]
+            val exit = map.exit[cell]
+            if (exit >= 0 && exit != extra && out[exit] == UNREACHABLE) {
+                out[exit] = out[cell] + 1
+                queue[tail++] = exit
+            }
             val x = cell % map.width
             val y = cell / map.width
             for (d in 0 until 4) {
@@ -61,7 +68,7 @@ class Navigation(
                 if (!map.inside(nx, ny)) continue
                 val next = map.cell(nx, ny)
                 if (out[next] != UNREACHABLE || next == extra || occupied[next] != 0) continue
-                if (!map.walkable(next, up)) continue
+                if (!map.walkable(next, up, cool)) continue
                 out[next] = out[cell] + 1
                 queue[tail++] = next
             }
@@ -89,12 +96,19 @@ class Navigation(
                 if (out[cell] != cost) continue
                 // Leaving this cell towards the goal costs more if a structure has to be smashed to stand in it.
                 val step = if (occupied[cell] == 0) 1 else breachCost + 1
+                val exit = map.exit[cell]
+                if (exit >= 0 && out[exit] > cost + 1) {
+                    out[exit] = cost + 1
+                    val to = (cost + 1) % buckets.size
+                    buckets[to][bucketSize[to]++] = exit
+                    waiting++
+                }
                 for (d in 0 until 4) {
                     val nx = cell % map.width + BattleMap.DX[d]
                     val ny = cell / map.width + BattleMap.DY[d]
                     if (!map.inside(nx, ny)) continue
                     val next = map.cell(nx, ny)
-                    if (occupied[next] == team + 1 || !map.walkable(next, bridgeUp)) continue
+                    if (occupied[next] == team + 1 || !map.walkable(next, bridgeUp, lavaOpen)) continue
                     if (out[next] <= cost + step) continue
                     out[next] = cost + step
                     val to = (cost + step) % buckets.size
@@ -115,10 +129,17 @@ class Navigation(
         up: Int,
         mustReach: BooleanArray,
     ): Boolean {
-        flood(trial, map.ingress[SimConfig.RIVALS], extra, up)
+        // Never allow a build that would cut the permanent route when the shortcut melts.
+        flood(trial, map.ingress[SimConfig.RIVALS], extra, up, cool = false)
         if (map.ingress[SimConfig.ALLIES].none { trial[it] != UNREACHABLE }) return false
         // Both fields cover the same connected piece of ground, so one flood answers for both teams.
-        for (cell in 0 until map.cells) if (mustReach[cell] && trial[cell] == UNREACHABLE) return false
+        for (cell in 0 until map.cells) {
+            if (mustReach[cell] && trial[cell] == UNREACHABLE &&
+                map.tile(cell) != Tile.LAVA
+            ) {
+                return false
+            }
+        }
         return true
     }
 
@@ -172,7 +193,8 @@ class Navigation(
                 bestDistance = field[next]
             }
         }
-        return best
+        val exit = map.exit[cell]
+        return if (exit >= 0 && field[exit] < bestDistance) exit else best
     }
 
     companion object {

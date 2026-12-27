@@ -113,6 +113,7 @@ class GameUi(
     private var screen = Screen.TITLE
 
     private var mission = 1
+    private var chapter = 1
     private var difficulty = "normal"
     private var paused = false
     private var guide: String? = null
@@ -239,6 +240,7 @@ class GameUi(
     }
 
     private fun showMissions() {
+        chapter = (mission - 1) / 7 + 1
         screen = Screen.MISSIONS
         clearMatch()
         game { showBackdrop() }
@@ -386,7 +388,10 @@ class GameUi(
             "mission_prev", "mission_next" -> {
                 if (!coopHost) return
                 // The campaign is the host's: only missions the host has opened can be played together.
-                mission = (mission + if (name == "mission_next") 1 else -1).coerceIn(1, progress.highestUnlocked)
+                val direction = if (name == "mission_next") 1 else -1
+                var candidate = mission + direction
+                while (candidate in 1..content.missions.size && !progress.unlocked(candidate)) candidate += direction
+                if (progress.unlocked(candidate)) mission = candidate
             }
 
             "difficulty" -> {
@@ -584,7 +589,7 @@ class GameUi(
                     return
                 }
 
-                screen == Screen.COOP_LOBBY -> {
+                screen == Screen.COOP_LOBBY && name != "guide" && guide == null -> {
                     coopLobbyAction(name, value)
                     return
                 }
@@ -615,13 +620,23 @@ class GameUi(
                 return
             }
 
+            "chapter" -> {
+                if (screen == Screen.MISSIONS) chapter = value?.toIntOrNull()?.coerceIn(1, 3) ?: chapter
+            }
+
             "play" -> {
                 showMissions()
                 return
             }
 
             "guide" -> {
-                if (value in listOf("units", "structures", "controls")) guide = "guide_$value"
+                val page =
+                    when (value) {
+                        "current" -> RcDocuments.missionDocument("guide_strategy", mission)
+                        "strategy" -> "guide_strategy_PLAN"
+                        else -> "guide_$value"
+                    }
+                if (docs.has(page)) guide = page
             }
 
             "settings" -> {
@@ -783,7 +798,7 @@ class GameUi(
                 inMatch && result != null -> result
                 guide != null -> guide
                 inMatch && paused -> "pause"
-                screen == Screen.MISSIONS -> "missions"
+                screen == Screen.MISSIONS -> "missions_$chapter"
                 screen == Screen.TITLE -> "title"
                 else -> null
             }
@@ -824,7 +839,7 @@ class GameUi(
                 full.set("reconnectSecs", (frame?.reconnectSecs ?: 0).toFloat())
             }
 
-            "missions" -> {
+            "missions_1", "missions_2", "missions_3" -> {
                 for (n in 1..content.missions.size) {
                     full.set("won_$n", progress.won(n).toFloat())
                     full.set("lock_$n", !progress.unlocked(n))

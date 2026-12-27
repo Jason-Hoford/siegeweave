@@ -14,6 +14,18 @@
     {
       "id": "aegis", "name": "Aegis", "hp": 100, "speed": 1.3, "production": 9, "impact": 6,
       "special": { "type": "shield", "range": 1.6, "through": 0.6 }
+    },
+    {
+      "id": "dart", "name": "Dart", "hp": 27, "speed": 3.9, "production": 3.6, "impact": 6,
+      "special": { "type": "dash" }
+    },
+    {
+      "id": "drone", "name": "Mender", "hp": 74, "speed": 1.45, "production": 8, "impact": 5,
+      "special": { "type": "repair", "range": 2.6, "heal": 16, "cooldown": 1.2 }
+    },
+    {
+      "id": "ember", "name": "Ember", "hp": 62, "speed": 2.2, "air": true, "production": 11, "impact": 9,
+      "special": { "type": "bomb", "range": 2.3, "damage": 24, "cooldown": 2.4 }
     }
   ]
 }

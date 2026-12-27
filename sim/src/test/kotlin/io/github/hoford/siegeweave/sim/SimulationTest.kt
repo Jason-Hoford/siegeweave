@@ -2,6 +2,7 @@ package io.github.hoford.siegeweave.sim
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
@@ -176,6 +177,93 @@ class SimulationTest {
         assertTrue(wallStands(SKIMMER))
         // Whether it cuts through or walks round depends on which is shorter; either way it gets there.
         wallStands(BREAKER)
+    }
+
+    @Test
+    fun bothKindsOfGroundUnitJumpGatesWithoutBouncing() {
+        val portals = CORRIDOR.toMutableList()
+        portals[3] = "#.AA..P..........P..BB.#"
+        assertFailsWith<IllegalArgumentException> { BattleMap.parse(portals.map { it.replaceFirst('P', '.') }) }
+        for (type in listOf(BREAKER, SKIMMER)) {
+            for (team in 0..1) {
+                val sim = match(portals)
+                val x = if (team == 0) 6 else 17
+                sim.units.add(1, type, team, Fx.center(x), Fx.center(3), CATALOG.units[type].hp)
+                sim.step()
+                assertEquals(23 - x, Fx.tile(sim.units.x[0]))
+                assertEquals(sim.units.x[0], sim.units.lastX[0])
+                sim.run(200)
+                assertTrue(sim.coreHp(1 - team) < sim.rules.coreHp)
+            }
+        }
+    }
+
+    @Test
+    fun lavaClosesAndReopensAfterSnapshot() {
+        for (n in listOf(10, 14, 18, 20, 21)) {
+            val setup = MatchSetup(CATALOG, CONTENT.mission(n), CONTENT.difficulty("normal"), 27, 2)
+            val sim = Simulation(setup)
+            val short = sim.nav.routeLength(0)
+            sim.run(Simulation.LAVA_PHASE - 1)
+            val cell = sim.map.lava.first()
+            for (type in listOf(SKIMMER, WISP)) {
+                sim.units.add(
+                    type + 1,
+                    type,
+                    0,
+                    Fx.center(cell % sim.map.width),
+                    Fx.center(cell / sim.map.width),
+                    CATALOG.units[type].hp,
+                )
+            }
+            sim.step()
+            assertFalse(sim.nav.lavaOpen)
+            assertEquals(1, sim.units.count)
+            assertEquals(WISP, sim.units.type[0])
+            assertTrue(sim.nav.routeLength(0) in (short + 1) until Navigation.UNREACHABLE)
+            val restored = Simulation(setup)
+            restored.load(sim.save())
+            assertFalse(restored.nav.lavaOpen)
+            restored.run(Simulation.LAVA_PHASE)
+            sim.run(Simulation.LAVA_PHASE)
+            assertTrue(restored.nav.lavaOpen)
+            assertEquals(short, restored.nav.routeLength(0))
+            assertEquals(sim.stateHash(), restored.stateHash())
+        }
+    }
+
+    @Test
+    fun mendersRepairOtherTroopsAndEmbersBombTurrets() {
+        val sim = match(start = listOf(start(SENTINEL, 1, 14, 2)))
+        val drone = CATALOG.unit("drone")
+        val ember = CATALOG.unit("ember")
+        sim.units.add(51, drone, 0, Fx.center(5), Fx.center(3), 50000)
+        sim.units.add(52, SKIMMER, 0, Fx.center(6), Fx.center(3), 10000)
+        sim.units.add(53, ember, 0, Fx.center(14), Fx.center(3), CATALOG.units[ember].hp)
+        val initial = sim.structures.single().hp
+        sim.step()
+        assertEquals(50000, sim.units.hp[0])
+        assertEquals(CATALOG.units[SKIMMER].hp, sim.units.hp[1])
+        assertEquals(initial - 24000, sim.structures.single().hp)
+        sim.step()
+        assertEquals(initial - 24000, sim.structures.single().hp)
+    }
+
+    @Test
+    fun dragFieldsBoostDartsButSlowSkimmers() {
+        fun advance(
+            type: Int,
+            slowed: Boolean,
+        ): Int {
+            val sim =
+                match(start = if (slowed) listOf(start(CATALOG.structure("drag_field"), 1, 9, 2)) else emptyList())
+            sim.units.add(8, type, 0, Fx.center(9), Fx.center(3), CATALOG.units[type].hp)
+            sim.step()
+            return sim.units.x[0] - Fx.center(9)
+        }
+        val dart = CATALOG.unit("dart")
+        assertTrue(advance(dart, true) > advance(dart, false))
+        assertTrue(advance(SKIMMER, true) < advance(SKIMMER, false))
     }
 
     // ---- Bridges ------------------------------------------------------------------------------------------

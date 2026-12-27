@@ -7,6 +7,19 @@ import kotlin.test.assertTrue
 
 class ProgressTest {
     @Test
+    fun legacyStarsFollowTheMovedMaps() {
+        val old = Progress(21, "1,1,2,2,1,3,2")
+        val migrated = Progress(21, old.encode())
+        assertEquals(3, migrated.won(9))
+        assertEquals(2, migrated.won(16))
+        assertTrue(migrated.unlocked(9))
+        assertTrue(migrated.unlocked(16))
+        assertEquals(0, migrated.won(6))
+        assertTrue(migrated.unlocked(6))
+        assertFalse(migrated.unlocked(7))
+    }
+
+    @Test
     fun `a win opens the next mission and survives saving`() {
         val progress = Progress(7, null)
         assertTrue(progress.unlocked(1))

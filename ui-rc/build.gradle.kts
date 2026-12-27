@@ -59,6 +59,8 @@ val compileRcDocuments =
                 .asFile
         inputs.files(fileTree(contentDir) { include("*.json", "missions/*.json") })
         inputs.file(parts)
+        inputs.file(rootProject.file("docs/CAMPAIGN-GUIDE.md"))
+        inputs.dir(rootProject.file("docs/campaign"))
         inputs.property("rcTool", tool ?: "")
         if (tool != null) inputs.file(tool).withPathSensitivity(PathSensitivity.NONE)
         jsonDir.set(layout.buildDirectory.dir("rc-json"))

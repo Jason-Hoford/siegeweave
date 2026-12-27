@@ -1,5 +1,6 @@
 package io.github.hoford.siegeweave.content
 
+import io.github.hoford.siegeweave.sim.Navigation
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -25,10 +26,27 @@ class ContentLoaderTest {
     @Test
     fun shippedContentLoads() {
         val content = ContentLoader.load()
-        assertEquals(7, content.missions.size)
+        assertEquals(21, content.missions.size)
         assertEquals(listOf("easy", "normal", "hard"), content.difficulties.map { it.id })
         assertEquals(8, content.catalog.structures.size)
-        assertEquals(6, content.catalog.units.size)
+        assertEquals(9, content.catalog.units.size)
+    }
+
+    @Test
+    fun lavaShortensTheOpeningRouteForBothTeams() {
+        val content = ContentLoader.load()
+        val crossings = content.missions.filter { it.map.lava.isNotEmpty() }
+        assertEquals(listOf(10, 14, 18, 20, 21), crossings.map { it.number })
+        for (mission in crossings) {
+            val nav = Navigation(mission.map, content.catalog.rules.breachCost)
+            for (s in mission.start) nav.occupied[mission.map.cell(s.x, s.y)] = s.team + 1
+            for (team in 0..1) {
+                nav.lavaOpen = false
+                val detour = nav.routeLength(team)
+                nav.lavaOpen = true
+                assertTrue(nav.routeLength(team) < detour && detour < Navigation.UNREACHABLE, mission.name)
+            }
+        }
     }
 
     @Test
