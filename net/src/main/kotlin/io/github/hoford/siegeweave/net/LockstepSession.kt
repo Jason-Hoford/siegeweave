@@ -21,10 +21,13 @@ class LockstepSession(
     val seat: Int,
     private val send: (Message) -> Unit,
     private val log: (String) -> Unit = {},
+    private val trio: Boolean = false,
 ) : CommandFeed {
     val isHost: Boolean get() = seat == HOST_SEAT
 
-    /** Commands waiting for their tick, by seat. */
+    // In a trio the host orders all commands. Guests only apply the confirmed stream.
+    // A slow guest can trail briefly but never accumulate an unbounded catch-up queue.
+    private val acknowledged = IntArray(4)
     private val pending = arrayOf(ArrayList<TimedCommand>(), ArrayList<TimedCommand>())
 
     /** Local commands not yet announced. */
@@ -45,6 +48,7 @@ class LockstepSession(
     private var epoch = 0
     private val ownHashes = HashLog()
     private val remoteHashes = HashLog()
+    private val thirdHashes = HashLog()
     private var snapshotWanted = false
     private var arrived: Message.Snapshot? = null
     private var awaitingSnapshot = false
@@ -71,7 +75,14 @@ class LockstepSession(
         private set
 
     /** How many ticks of the other phone's input are in hand beyond [tick]. Negative while waiting. */
-    fun lead(tick: Int): Int = remoteThrough - tick
+    fun lead(tick: Int): Int =
+        if (trio &&
+            isHost
+        ) {
+            minOf(acknowledged[1], acknowledged[3]) + MAX_LEAD - tick
+        } else {
+            remoteThrough - tick
+        }
 
     // ---- CommandFeed --------------------------------------------------------------------------------------
 
@@ -79,12 +90,16 @@ class LockstepSession(
         tick: Int,
         command: Command,
     ): Int {
+        if (trio && !isHost) {
+            send(Message.Cmd(tick, listOf(command)))
+            return tick + delayTicks
+        }
         queued += command
         return maxOf(tick + delayTicks, sentThrough + 1)
     }
 
     override fun ready(tick: Int): Boolean =
-        linkUp && !freshSnapshot && !awaitingSnapshot && arrived == null && remoteThrough >= tick
+        linkUp && !freshSnapshot && !awaitingSnapshot && arrived == null && lead(tick) >= 0
 
     override fun take(tick: Int): List<Command> {
         if (pending[0].isEmpty() && pending[1].isEmpty()) return emptyList()
@@ -106,8 +121,12 @@ class LockstepSession(
     override fun stepped(sim: Simulation) {
         val tick = sim.tick
         // Never retract a promised tick. Shrink on an empty input frame only.
-        val target = tick - 1 + delayTicks
-        announce(if (queued.isEmpty()) target else maxOf(target, sentThrough + 1))
+        if (trio && !isHost) {
+            if (tick % 3 == 0) send(Message.TickDone(tick))
+        } else {
+            val target = tick - 1 + delayTicks
+            announce(if (queued.isEmpty()) target else maxOf(target, sentThrough + 1))
+        }
         if (tick % HASH_EVERY == 0) {
             val hash = sim.stateHash()
             ownHashes.put(tick, hash)
@@ -139,7 +158,32 @@ class LockstepSession(
     // ---- Incoming -----------------------------------------------------------------------------------------
 
     /** Handles a lockstep message from the other phone. Returns false if [message] is not one. */
-    fun receive(message: Message): Boolean {
+    fun receive(
+        message: Message,
+        source: Int = 1,
+    ): Boolean {
+        if (trio && isHost) {
+            when (message) {
+                is Message.Cmd -> {
+                    if (message.commands.any { it.player != source } || queued.size + message.commands.size > 512) {
+                        fail("Invalid guest input")
+                    } else {
+                        queued.addAll(message.commands)
+                    }
+                    return true
+                }
+
+                is Message.TickDone -> {
+                    // Guests report the next tick after applying the last confirmed command.
+                    if (message.applyTick in acknowledged[source]..(sentThrough + 1)) {
+                        acknowledged[source] = message.applyTick
+                    }
+                    return true
+                }
+
+                else -> {}
+            }
+        }
         if (arrived != null && (message is Message.Cmd || message is Message.TickDone || message is Message.Hash)) {
             behindSnapshot += message
             return true
@@ -148,11 +192,11 @@ class LockstepSession(
             is Message.Cmd -> {
                 if (advanceRemote(message.applyTick)) {
                     for (c in message.commands) {
-                        if (sideOf(c) != 1 - seat) {
+                        if (!trio && sideOf(c) != 1 - seat) {
                             fail("command for the wrong seat")
                             return true
                         }
-                        pending[1 - seat] += TimedCommand(message.applyTick, c)
+                        pending[if (trio) 0 else 1 - seat] += TimedCommand(message.applyTick, c)
                     }
                 }
             }
@@ -163,7 +207,7 @@ class LockstepSession(
 
             is Message.Hash -> {
                 if (message.epoch == epoch) {
-                    remoteHashes.put(message.tick, message.hash)
+                    (if (trio && isHost && source == 3) thirdHashes else remoteHashes).put(message.tick, message.hash)
                     compare(message.tick, null)
                 }
             }
@@ -180,7 +224,7 @@ class LockstepSession(
     }
 
     /** Which phone speaks for a command's seat: the AI rival runs on the host and its orders travel with the host's. */
-    private fun sideOf(c: Command): Int = if (c.player == JOINER_SEAT) JOINER_SEAT else HOST_SEAT
+    private fun sideOf(c: Command): Int = if (!trio && c.player == JOINER_SEAT) JOINER_SEAT else HOST_SEAT
 
     /** True if [applyTick] is the next one expected. Repeats are ignored; a gap breaks the session. */
     private fun advanceRemote(applyTick: Int): Boolean {
@@ -203,14 +247,16 @@ class LockstepSession(
         sim: Simulation?,
     ) {
         val mine = ownHashes.get(tick) ?: return
-        val theirs = remoteHashes.get(tick) ?: return
-        if (mine == theirs) return
+        val theirs =
+            remoteHashes.get(tick)?.takeIf { it != mine }
+                ?: thirdHashes.get(tick)?.takeIf { it != mine } ?: return
         desyncs++
         val detail =
             sim?.let { " (now tick ${it.tick}, ${it.units.count} units, ${it.structures.size} structures)" } ?: ""
         log("DESYNC at tick $tick: local %016x, remote %016x$detail".format(mine, theirs))
         ownHashes.clear()
         remoteHashes.clear()
+        thirdHashes.clear()
         if (isHost) snapshotWanted = true else awaitingSnapshot = true
     }
 
@@ -238,10 +284,12 @@ class LockstepSession(
     /** Host: the current state, for a joiner that has drifted or is coming back. */
     fun snapshot(sim: Simulation): Message.Snapshot {
         check(isHost) { "only the host makes snapshots" }
+        if (trio) acknowledged.fill(sim.tick)
         epoch++
         resyncs++
         ownHashes.clear()
         remoteHashes.clear()
+        thirdHashes.clear()
         return Message.Snapshot(epoch, sim.tick, remoteThrough, sentThrough, sim.save(), pending[0] + pending[1])
     }
 
@@ -283,9 +331,10 @@ class LockstepSession(
         }
         ownHashes.clear()
         remoteHashes.clear()
+        thirdHashes.clear()
         val waiting = ArrayList(behindSnapshot)
         behindSnapshot.clear()
-        waiting.forEach(::receive)
+        waiting.forEach { receive(it) }
     }
 
     /** The last few (tick, hash) pairs. */
@@ -316,6 +365,7 @@ class LockstepSession(
     }
 
     companion object {
+        private const val MAX_LEAD = 10
         const val HOST_SEAT: Int = 0
         const val JOINER_SEAT: Int = 1
 

@@ -25,7 +25,7 @@ class Simulation(
     private var nextId = 1
 
     /** By seat; a seat nobody holds has a ship that never flies. */
-    val ships: List<Ship> = List(SimConfig.SEATS) { Ship(it) }
+    val ships: List<Ship> = List(if (setup.players == 3) SimConfig.SEATS else SimConfig.THIRD_SEAT) { Ship(it) }
     private val structureList = ArrayList<Structure>()
     val structures: List<Structure> get() = structureList
     private val structureAt = arrayOfNulls<Structure>(map.cells)
@@ -107,7 +107,8 @@ class Simulation(
 
     /** Whether anyone holds [seat] in this match. */
     fun seated(seat: Int): Boolean =
-        seat == SimConfig.HOST_SEAT || seat == SimConfig.RIVAL_SEAT || (seat == SimConfig.JOINER_SEAT && !solo)
+        seat == SimConfig.HOST_SEAT || seat == SimConfig.RIVAL_SEAT || (seat == SimConfig.JOINER_SEAT && !solo) ||
+            (seat == SimConfig.THIRD_SEAT && setup.players == 3)
 
     fun flux(team: Int): Int = fluxes[team]
 

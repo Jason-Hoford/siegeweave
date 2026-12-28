@@ -98,14 +98,27 @@ class GameUi(
 
     /** Decorative artwork only. Menus, buttons and their actions stay in RemoteCompose. */
     private val scene =
-        ImageView(activity).apply {
+        FlightBackdrop(activity).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             visibility = View.GONE
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             root.addView(this, FrameLayout.LayoutParams(MATCH, MATCH))
         }
+    private val flight =
+        FlightSequence(activity).apply {
+            root.addView(this, FrameLayout.LayoutParams(MATCH, MATCH))
+        }
     private val planner = panel(MATCH, 44, Gravity.TOP, start = layout.sideCard)
     private val full = panel(MATCH, MATCH, Gravity.TOP)
+
+    private val skip =
+        View(activity).apply {
+            visibility = View.GONE
+            contentDescription = "Skip to results"
+            setOnClickListener { flight.finish() }
+            root.addView(this, FrameLayout.LayoutParams(MATCH, MATCH))
+        }
+    private var inspected = 0
 
     /** The game. Set once, before [start]. */
     lateinit var game: SiegeweaveGame
@@ -137,6 +150,7 @@ class GameUi(
             return true
         }
         lastButton = controls.printedButton(raw)
+        scene.diagnose(true, lastButton)
         for (i in controls.actions.indices) full.set("last_$i", i == lastButton)
         full.set("idle", false)
         return false
@@ -165,7 +179,7 @@ class GameUi(
         CoopConnector(
             activity.applicationContext,
             onTransport = { link ->
-                verifyingConnection()
+                connections.verifying(link is io.github.hoford.siegeweave.net.TrioGuest && link.seat == 1)
                 game { attachTransport(link) }
             },
             onTried = ::retryConnection,
@@ -178,8 +192,6 @@ class GameUi(
         tried = count
         connections.retry(count)
     }
-
-    private fun verifyingConnection() = connections.verifying()
 
     private fun connectionDeclined() = connections.declined()
 
@@ -412,11 +424,13 @@ class GameUi(
 
     /** Stops looking for the other phone when the activity goes away. */
     fun onHostDestroy() {
+        flight.clear()
         connections.close()
         connector.stop()
     }
 
     private fun clearMatch() {
+        flight.clear()
         paused = false
         result = null
         hint.visibility = View.GONE
@@ -493,6 +507,7 @@ class GameUi(
     }
 
     fun controllerPause() {
+        if (flight.finish()) return
         if (screen == Screen.MATCH && !settingsOpen && notice == null && result == null && guide == null) {
             setPaused(!paused)
             refresh()
@@ -508,12 +523,14 @@ class GameUi(
 
     /** Pauses a running match when the app goes to the background. */
     fun onHostPause() {
+        flight.finish()
         setPaused(true)
         refresh()
     }
 
     /** The system back gesture. Returns false when there is nothing left to go back from. */
     fun back(): Boolean {
+        if (flight.finish()) return true
         when {
             notice != null -> {
                 notice = null
@@ -629,7 +646,12 @@ class GameUi(
                 return
             }
 
+            "inspect_guide" -> {
+                inspected = value?.toIntOrNull() ?: 0
+            }
+
             "guide" -> {
+                inspected = 0
                 val page =
                     when (value) {
                         "current" -> RcDocuments.missionDocument("guide_strategy", mission)
@@ -738,16 +760,33 @@ class GameUi(
             updateShortcuts()
         }
         val artwork =
-            when (screen) {
-                Screen.TITLE -> R.drawable.forge_horizon
-                Screen.MISSIONS -> R.drawable.forge_valley
+            when {
+                controllerOpen -> R.drawable.flight_diagnostics
+                settingsOpen -> R.drawable.flight_cockpit
+                guide != null -> R.drawable.flight_workshop
+                screen == Screen.COOP_CONNECT -> R.drawable.flight_hangar
+                screen == Screen.TITLE -> R.drawable.forge_horizon
+                screen == Screen.MISSIONS -> R.drawable.forge_valley
                 else -> 0
             }
-        visible(scene, artwork != 0)
+        scene.diagnose(controllerOpen, lastButton)
+        val sideArt =
+            when (screen) {
+                Screen.BRIEFING -> if (mission == 3) R.drawable.flight_ice else R.drawable.forge_valley
+                Screen.COOP_LOBBY -> R.drawable.flight_hangar
+                else -> 0
+            }
+        if (side.tag != sideArt) {
+            side.setBackgroundResource(sideArt)
+            side.tag = sideArt
+        }
+        val freeze = inMatch && paused && result == null && artwork == 0
+        scene.pauseBoard(activity.window.decorView, freeze)
+        visible(scene, artwork != 0 || freeze)
         if (scene.tag != artwork) {
             scene.setImageResource(artwork)
             scene.foreground =
-                if (screen == Screen.TITLE && activity.resources.configuration.screenWidthDp < 760) {
+                if (artwork == R.drawable.forge_horizon && activity.resources.configuration.screenWidthDp < 760) {
                     GradientDrawable(
                         GradientDrawable.Orientation.LEFT_RIGHT,
                         intArrayOf(0x44051225, 0x99051225.toInt(), 0x00051225, 0x00051225),
@@ -784,7 +823,9 @@ class GameUi(
             side.set("mission", mission.toFloat())
             for (n in 1..content.missions.size) side.set("is_$n", n == mission)
             side.set("meReady", meReady)
-            side.set("partnerReady", frame?.partnerReady == true)
+            side.set("players", (frame?.players ?: 2).toFloat())
+            side.set("readyCount", (frame?.readyCount ?: 0).toFloat())
+            side.set("pilot", (frame?.pilot ?: 1).toFloat())
             side.set("rtt", (frame?.stats?.get(0) ?: -1f).coerceAtLeast(0f))
         }
 
@@ -802,6 +843,11 @@ class GameUi(
                 screen == Screen.TITLE -> "title"
                 else -> null
             }
+        if (cover == "guide_units" || cover == "guide_structures") {
+            val count = if (cover == "guide_units") content.catalog.units.size else content.catalog.structures.size
+            for (i in 0 until count) full.set("inspect_$i", i == inspected)
+        }
+        if (cover != result) flight.finish()
         visible(full, cover != null)
         if (cover != null) docs.show(full, cover)
         when (cover) {
@@ -856,6 +902,7 @@ class GameUi(
 
     private fun apply(frame: MatchFrame) {
         if (screen != Screen.MATCH || frame.matchId != matchId) return
+        if (result != null && result == frame.resultDocument) return
         showBottom(frame)
         val contextual = frame.context != ContextAction.NONE && frame.context != ContextAction.BUILD
         visible(context, contextual)
@@ -886,6 +933,7 @@ class GameUi(
             }
         }
         if (frame.resultDocument != result) {
+            flight.clear()
             result = frame.resultDocument
             // In co-op the campaign is saved on the host. A demo's wins are not the player's.
             val mine = (!coopActive || coopHost) && !autoplay && frame.won
@@ -909,6 +957,8 @@ class GameUi(
             launch.set(name, value)
             if (result != null) full.set(name, value)
         }
+        val instant = (autoplay && coopActive) || notice != null
+        if (result != null) flight.start(frame, full, skip, setting("sound"), instant)
     }
 
     /** Puts the palette, the card or the army on the bottom panel and gives the panel that document's size. */

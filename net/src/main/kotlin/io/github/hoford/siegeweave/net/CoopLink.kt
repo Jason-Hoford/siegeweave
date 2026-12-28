@@ -36,7 +36,29 @@ class CoopLink(
         CLOSED,
     }
 
-    val seat: Int = if (host) LockstepSession.HOST_SEAT else LockstepSession.JOINER_SEAT
+    var seat: Int = if (host) 0 else 1
+        private set
+    var trio = false
+        private set
+    private var greeted = 0
+    private var guestMask = 0
+    private val lastGuest = LongArray(4)
+    private val hub get() = transport as? TrioHost
+    val readyCount: Int get() =
+        if (trio) {
+            (if (host) guestMask else remoteLobby?.guestMask ?: 0).countOneBits() +
+                (if ((if (host) localLobby else remoteLobby)?.ready == true) 1 else 0)
+        } else {
+            (if (localLobby.ready) 1 else 0) + (if (remoteLobby?.ready == true) 1 else 0)
+        }
+
+    private fun announceLobby() {
+        send(if (trio && host) localLobby.copy(guestMask = guestMask) else localLobby)
+    }
+
+    private fun greet() {
+        send(Message.Hello(Protocol.VERSION, identity.appVersion, identity.contentHash, identity.playerName))
+    }
 
     var stage: Stage = Stage.WAITING
         private set
@@ -100,6 +122,7 @@ class CoopLink(
     private var pingId = 0
     private var pingSentAt = 0L
     private var pingOpen = false
+    private var pongMask = 0
     private var lastPingAt = 0L
     private var lastHeardAt = 0L
     private var attachedAt = 0L
@@ -133,7 +156,17 @@ class CoopLink(
         }
         session?.linkUp = false
         if (!host) session?.freshSnapshot = true
+        if (stage == Stage.MATCH &&
+            (trio != (link is TrioHost || link is TrioGuest) || (link is TrioGuest && link.seat != seat))
+        ) {
+            link.close()
+            return
+        }
         transport = link
+        trio = link is TrioHost || link is TrioGuest
+        if (link is TrioGuest) seat = link.seat
+        greeted = 0
+        lastGuest.fill(nanoTime())
         attachedAt = nanoTime()
         // Ignore time spent in Android permission prompts and the room chooser.
         if (stage == Stage.WAITING) lastReport = attachedAt
@@ -142,7 +175,7 @@ class CoopLink(
         lastPingAt = lastHeardAt
         helloDone = false
         if (stage == Stage.WAITING) stage = Stage.HANDSHAKE
-        send(Message.Hello(Protocol.VERSION, identity.appVersion, identity.contentHash, identity.playerName))
+        if (hub == null) greet()
     }
 
     private var helloDone = false
@@ -152,8 +185,16 @@ class CoopLink(
         val wire = transport?.takeIf { it.open } ?: return
         val frame = Protocol.encode(message)
         wire.send(frame)
-        sent++
-        sentBytes += frame.size + 4
+        recordSent(frame, if (wire is TrioHost) 2 else 1)
+    }
+
+    private fun recordSent(
+        frame: ByteArray,
+        count: Int = 1,
+    ) {
+        val wire = transport ?: return
+        sent += count
+        sentBytes += (frame.size + 4) * count
         peakQueue = maxOf(peakQueue, wire.pending)
     }
 
@@ -196,6 +237,7 @@ class CoopLink(
                     close(Protocol.BYE_ERROR)
                     return
                 }
+            hub?.let { lastGuest[it.source] = now }
             handle(message, now)
         }
         if (stage == Stage.CLOSED) return
@@ -203,7 +245,9 @@ class CoopLink(
             close(Protocol.BYE_ERROR)
             return
         }
-        if (link.open && !helloDone && now - attachedAt >= SILENCE_NANOS) {
+        if (link is TrioHost && (!link.open || now - minOf(lastGuest[1], lastGuest[3]) > SILENCE_NANOS)) link.close()
+        val timeout = if (link is TrioGuest && stage == Stage.HANDSHAKE) 120_000_000_000L else SILENCE_NANOS
+        if (link.open && !helloDone && now - attachedAt >= timeout) {
             log("co-op handshake timed out")
             link.close()
         }
@@ -212,6 +256,7 @@ class CoopLink(
                 lastPingAt = now
                 if (!pingOpen) {
                     pingOpen = true
+                    pongMask = 0
                     pingSentAt = now
                     send(Message.Ping(++pingId))
                 }
@@ -261,6 +306,15 @@ class CoopLink(
             }
 
             is Message.Lobby -> {
+                if (trio && host) {
+                    if (stage != Stage.LOBBY) return
+                    val bit = 1 shl checkNotNull(hub).source
+                    val before = guestMask
+                    guestMask = if (message.ready) guestMask or bit else guestMask and bit.inv()
+                    remoteLobby = message.copy(ready = guestMask == BOTH_GUESTS)
+                    if (before != guestMask) announceLobby()
+                    return
+                }
                 remoteLobby = message
                 if (!host) {
                     // The host's mission and difficulty are the ones that count.
@@ -274,11 +328,22 @@ class CoopLink(
             }
 
             is Message.Ping -> {
-                send(Message.Pong(message.id))
+                val room = hub
+                if (room == null) {
+                    send(
+                        Message.Pong(message.id),
+                    )
+                } else {
+                    room.reply(Protocol.encode(Message.Pong(message.id)).also { recordSent(it) })
+                }
             }
 
             is Message.Pong -> {
                 if (pingOpen && message.id == pingId) {
+                    hub?.let {
+                        pongMask = pongMask or (1 shl it.source)
+                        if (pongMask != BOTH_GUESTS) return
+                    }
                     pingOpen = false
                     rttMillis = ((now - pingSentAt) / 1_000_000).toInt()
                     rttSumMillis += rttMillis
@@ -292,26 +357,35 @@ class CoopLink(
                 if (stage == Stage.LOBBY && message.mission == localLobby.mission &&
                     sketches.size < 512
                 ) {
-                    sketches.addLast(message)
+                    val point = hub?.let { message.copy(author = it.source) } ?: message
+                    sketches.addLast(point)
+                    hub?.relay(Protocol.encode(point).also { recordSent(it) })
                 }
             }
 
             is Message.Mark -> {
                 marks += message
+                hub?.relay(Protocol.encode(message).also { recordSent(it) })
             }
 
             is Message.Emote -> {}
 
             is Message.Pause -> {
                 paused = message.paused
+                if (hub != null) send(message)
             }
 
             is Message.Bye -> {
+                hub?.relay(Protocol.encode(message))
                 finish(message.reason)
             }
 
             else -> {
-                if (session?.receive(message) != true) log("unexpected ${message::class.simpleName} dropped")
+                if (session?.receive(message, hub?.source ?: 1) !=
+                    true
+                ) {
+                    log("unexpected ${message::class.simpleName} dropped")
+                }
             }
         }
     }
@@ -330,12 +404,22 @@ class CoopLink(
             return
         }
         log("co-op handshake ms=${(lastHeardAt - attachedAt) / 1_000_000}")
+        hub?.let {
+            val bit = 1 shl it.source
+            if (greeted and bit != 0) {
+                close(Protocol.BYE_ERROR)
+                return
+            }
+            greeted = greeted or bit
+            if (greeted != BOTH_GUESTS) return
+            greet()
+        }
         helloDone = true
         remoteName = other.playerName
         when (stage) {
             Stage.HANDSHAKE, Stage.LOBBY -> {
                 stage = Stage.LOBBY
-                send(localLobby)
+                announceLobby()
             }
 
             Stage.MATCH -> {
@@ -353,7 +437,7 @@ class CoopLink(
     fun setLobby(choice: Message.Lobby) {
         if (choice == localLobby) return
         localLobby = choice
-        if (stage == Stage.LOBBY) send(choice)
+        if (stage == Stage.LOBBY) announceLobby()
     }
 
     val bothReady: Boolean get() = stage == Stage.LOBBY && localLobby.ready && remoteLobby?.ready == true
@@ -370,7 +454,7 @@ class CoopLink(
 
     private fun begin(start: Message.Start) {
         match = start
-        session = LockstepSession(seat, ::send, log)
+        session = LockstepSession(seat, ::send, log, trio)
         paused = false
         sketches.clear()
         marks.clear()
@@ -411,10 +495,11 @@ class CoopLink(
         newStart = null
         resumeWanted = false
         paused = false
+        guestMask = 0
         localLobby = localLobby.copy(ready = false)
         remoteLobby = remoteLobby?.copy(ready = false)
         stage = Stage.LOBBY
-        if (host) send(localLobby)
+        if (host) announceLobby()
     }
 
     fun setPaused(value: Boolean) {
@@ -433,6 +518,7 @@ class CoopLink(
     fun takeMark(): Message.Mark? = if (marks.isEmpty()) null else marks.removeAt(0)
 
     private companion object {
+        const val BOTH_GUESTS = (1 shl 1) or (1 shl 3)
         const val PING_EVERY_NANOS = 1_000_000_000L
 
         /** A link that says nothing for this long is treated as dead. Pings keep a live one talking. */
