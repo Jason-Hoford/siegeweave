@@ -12,6 +12,8 @@ import io.github.hoford.siegeweave.net.RoomGate
 import io.github.hoford.siegeweave.net.StreamTransport
 import io.github.hoford.siegeweave.net.Tcp
 import io.github.hoford.siegeweave.net.Transport
+import io.github.hoford.siegeweave.net.TrioGuest
+import io.github.hoford.siegeweave.net.TrioHost
 import java.io.Closeable
 import java.io.IOException
 import java.net.InetSocketAddress
@@ -201,8 +203,9 @@ class CoopConnector(
         r.pending = socket
         r.checkActive()
         socket.connect(address, 3500)
-        if (ticket != null) RoomGate.request(socket, SERVICE_UUID, ticket)
-        return Tcp.wrap(socket, "tcp-join")
+        val seat = if (ticket != null) RoomGate.request(socket, SERVICE_UUID, ticket) else 0
+        val wire = Tcp.wrap(socket, "tcp-join")
+        return if (seat == 0) wire else TrioGuest(seat, wire)
     }
 
     fun joinRoom(
@@ -214,29 +217,73 @@ class CoopConnector(
 
     fun openRoom(
         network: LocalNetwork,
+        trio: Boolean,
+        waiting: (Int) -> Unit,
         listening: (Int) -> Unit,
         approve: (String, (Boolean) -> Unit) -> Unit,
     ) = begin { r ->
         val server = ServerSocket(0, 2, network.address)
         r.listener = server
         post(r) { listening(server.localPort) }
-        val gate = RoomGate(SERVICE_UUID)
-        while (r.active) {
-            val socket = server.accept()
-            r.pending = socket
-            try {
-                if (r.transport?.open == true || !network.contains(socket.inetAddress)) continue
-                if (gate.accept(socket, { r.active }) { code, answer -> post(r) { approve(code, answer) } }) {
-                    deliver(r, Tcp.wrap(socket, "room-host"))
+        val gate = RoomGate(SERVICE_UUID, trio)
+        val guests = arrayOfNulls<Transport>(4)
+        var assembled = false
+        try {
+            while (r.active) {
+                if (!assembled && trio) {
+                    for (seat in guests.indices) {
+                        if (guests[seat]?.open == false) {
+                            guests[seat] = null
+                            gate.releaseWaitingSeat(seat)
+                            post(r) { waiting(1) }
+                        }
+                    }
+                    server.soTimeout = if (guests.any { it != null }) 800 else 0
                 }
-            } catch (_: IOException) {
-                // An incomplete request must never take the host down.
-            } finally {
-                if (r.pending === socket) {
-                    closeQuietly(socket)
-                    r.pending = null
+                val socket =
+                    try {
+                        server.accept()
+                    } catch (_: java.net.SocketTimeoutException) {
+                        continue
+                    }
+                r.pending = socket
+                try {
+                    if (r.transport?.open == true || !network.contains(socket.inetAddress)) continue
+                    if (gate.accept(socket, { r.active }) { code, answer -> post(r) { approve(code, answer) } }) {
+                        val wire = Tcp.wrap(socket, "room-host")
+                        r.pending = null
+                        if (!trio) {
+                            deliver(r, wire)
+                        } else {
+                            val seat = gate.assignedSeat
+                            if (guests[seat]?.open == true) {
+                                wire.close()
+                                continue
+                            }
+                            guests[seat] = wire
+                            val first = guests[1]
+                            val second = guests[3]
+                            if (first != null && second != null && first.open && second.open) {
+                                assembled = true
+                                server.soTimeout = 0
+                                guests.fill(null)
+                                deliver(r, TrioHost(first, second))
+                            } else if (!assembled) {
+                                post(r) { waiting(2) }
+                            }
+                        }
+                    }
+                } catch (_: IOException) {
+                    // An incomplete request must never take the host down.
+                } finally {
+                    if (r.pending === socket) {
+                        closeQuietly(socket)
+                        r.pending = null
+                    }
                 }
             }
+        } finally {
+            guests.forEach { it?.close() }
         }
     }
 

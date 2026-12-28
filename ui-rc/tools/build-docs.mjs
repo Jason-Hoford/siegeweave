@@ -746,7 +746,7 @@ function title() {
       button("JOIN GAME", "join", { glyph: "join", width: 135, height: 42, size: 12 }),
     ]),
     vgap(7),
-    text("Two phones  /  Wi-Fi or Bluetooth", 11, C.soft),
+    text("Wi-Fi 2–3 players  /  Bluetooth 2", 11, C.soft),
     vgap(10),
     row([button("FIELD GUIDE", "guide", { value: "units", width: 135, height: 36, size: 12 }), gap(8),
       button("SETTINGS", "settings", { glyph: "settings", width: 135, height: 36, size: 12, color: "#B518304B" })]),
@@ -936,8 +936,8 @@ function lobbyCoop() {
       difficultyChoice(d, guest),
       vgap(4),
       vgap(4),
-      readiness("YOU  ", meReady, C.ally),
-      readiness("PARTNER  ", d.v("partnerReady"), C.ally),
+      row([bold("PILOT ",12,C.ally),num(d.v("pilot",1),14,C.ally),gap(12),readiness("YOU  ", meReady, C.ally)]),
+      row([bold("READY   ",12,C.soft),num(d.v("readyCount"),14,C.cyan),text(" / ",14),num(d.v("players",2),14),gap(8),text("All pilots must be ready",11,C.soft)]),
       vgap(10),
       row([
         button("LEAVE", "leave", { width: 76, size: 12, color: C.danger }), gap(6),
@@ -956,7 +956,7 @@ function connecting() {
   bay(new Doc("connect_host", 800, 360), [
     bold("HOSTING A GAME", 24),
     vgap(10),
-    text("Waiting for your partner to tap Join game on their phone.", 13),
+    text("Waiting for the other pilots to join.", 13),
     text("Choose the same connection on both phones.", 12, C.soft),
     vgap(16),
     button("CANCEL", "leave", { width: 140 }),
@@ -1086,7 +1086,7 @@ function results(id, [heading, color]) {
 function planBar(duo) {
   const d = new Doc(duo ? "plan_duo" : "plan_solo", 460, 44);
   add(d, row([
-    gap(10), column([bold("DRAW ON MAP", 12, C.cyan), text(duo ? "Partner in gold" : "Plan before start", 10, duo ? C.amber : C.soft)]),
+    gap(10), column([bold("DRAW ON MAP", 12, C.cyan), text(duo ? "Allies in gold / violet" : "Plan before start", 10, duo ? C.amber : C.soft)]),
     stretch(), button("UNDO", "undo_plan", {width: 67, height: 36, size: 11}), gap(6),
     button("CLEAR MINE", "clear_plan", {width: 90, height: 36, size: 11}), gap(6),
   ], { modifiers: ["fillMaxSize", {background: C.bar}] }));

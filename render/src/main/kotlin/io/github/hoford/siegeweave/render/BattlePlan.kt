@@ -55,6 +55,7 @@ internal class BattlePlan(
 ) : InputAdapter() {
     private val mine = Ink(width, height)
     val partner = Ink(width, height)
+    val third = Ink(width, height)
     private var pen = -1
     private var last = 0L
     private var newStroke = true
@@ -150,6 +151,8 @@ internal class BattlePlan(
                 py = y
             }
         }
+        layer(third, 0x071121, 5f)
+        layer(third, 0xCE9AFF, 3f)
         layer(partner, 0x071121, 5f)
         layer(partner, 0xFFBE56, 3f)
         layer(mine, 0x071121, 5f)

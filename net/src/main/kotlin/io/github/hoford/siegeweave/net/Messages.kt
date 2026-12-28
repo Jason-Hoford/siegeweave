@@ -44,6 +44,7 @@ sealed interface Message {
         val mission: Int,
         val difficulty: String,
         val ready: Boolean,
+        val guestMask: Int = 0,
     ) : Message
 
     /** Host to joiner: start (or, with [resume], rejoin) a match. A [Snapshot] follows a resume. */
@@ -99,6 +100,7 @@ sealed interface Message {
         val x: Int,
         val y: Int,
         val start: Boolean,
+        val author: Int = 0,
     ) : Message
 
     data class Mark(
@@ -121,7 +123,7 @@ sealed interface Message {
 }
 
 object Protocol {
-    const val VERSION: Int = 2
+    const val VERSION: Int = 3
 
     const val BYE_LEFT: Int = 0
     const val BYE_PROTOCOL_MISMATCH: Int = 1
@@ -173,6 +175,7 @@ object Protocol {
                 out.writeInt(message.mission)
                 out.writeUTF(message.difficulty)
                 out.writeBoolean(message.ready)
+                out.writeByte(message.guestMask)
             }
 
             is Message.Start -> {
@@ -236,6 +239,7 @@ object Protocol {
                 out.writeInt(message.x)
                 out.writeInt(message.y)
                 out.writeBoolean(message.start)
+                out.writeByte(message.author)
             }
 
             is Message.Mark -> {
@@ -274,7 +278,7 @@ object Protocol {
                 }
 
                 LOBBY -> {
-                    Message.Lobby(input.readInt(), input.readUTF(), input.readBoolean())
+                    Message.Lobby(input.readInt(), input.readUTF(), input.readBoolean(), input.readUnsignedByte())
                 }
 
                 START -> {
@@ -315,7 +319,13 @@ object Protocol {
                 }
 
                 SKETCH -> {
-                    Message.Sketch(input.readInt(), input.readInt(), input.readInt(), input.readBoolean())
+                    Message.Sketch(
+                        input.readInt(),
+                        input.readInt(),
+                        input.readInt(),
+                        input.readBoolean(),
+                        input.readUnsignedByte(),
+                    )
                 }
 
                 MARK -> {

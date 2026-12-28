@@ -79,8 +79,9 @@ class MatchScreen(
         x: Int,
         y: Int,
         start: Boolean,
+        alternate: Boolean = false,
     ) {
-        plan?.partner?.add(x, y, start)
+        (if (alternate) plan?.third else plan?.partner)?.add(x, y, start)
     }
 
     private val effects = Effects()

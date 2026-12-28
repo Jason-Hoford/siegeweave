@@ -41,11 +41,12 @@ class NearbyRooms(
 
     fun advertise(
         portNumber: Int,
+        players: Int,
         named: (String) -> Unit,
     ) {
         val service =
             NsdServiceInfo().apply {
-                serviceName = "Siegeweave " + portNumber
+                serviceName = "Siegeweave $portNumber - $players players"
                 serviceType = TYPE
                 port = portNumber
             }

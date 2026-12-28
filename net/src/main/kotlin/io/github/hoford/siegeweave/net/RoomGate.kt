@@ -49,9 +49,16 @@ class LocalNetwork(
  */
 class RoomGate(
     private val game: UUID,
+    private val trio: Boolean = false,
 ) {
-    private var partner: UUID? = null
-    private var peer: InetAddress? = null
+    private val partners = mutableMapOf<UUID, Pair<InetAddress, Int>>()
+    var assignedSeat = 1
+        private set
+
+    fun releaseWaitingSeat(seat: Int) {
+        partners.entries.removeAll { it.value.second == seat }
+    }
+
     private var refused: UUID? = null
 
     class Declined : IOException()
@@ -69,7 +76,11 @@ class RoomGate(
             socket.getOutputStream().write(NO)
             return false
         }
-        if (partner == null) {
+        if (ticket !in partners) {
+            if (partners.size >= if (trio) 2 else 1) {
+                socket.getOutputStream().write(NO)
+                return false
+            }
             val decision = ArrayBlockingQueue<Boolean>(1)
             prompt(code(ticket)) { decision.offer(it) }
             val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
@@ -83,13 +94,21 @@ class RoomGate(
                 }
                 break
             }
-        } else if (partner != ticket || socket.inetAddress != peer) {
+        } else if (socket.inetAddress != partners[ticket]?.first) {
             return false
         }
-        socket.getOutputStream().write(YES)
+        assignedSeat = partners[ticket]?.second ?: if (partners.values.any { it.second == 1 }) 3 else 1
+        socket.getOutputStream().write(
+            if (!trio) {
+                YES
+            } else if (assignedSeat == 1) {
+                FIRST
+            } else {
+                SECOND
+            },
+        )
         if (input.read() != YES) return false
-        partner = ticket
-        peer = socket.inetAddress
+        partners[ticket] = socket.inetAddress to assignedSeat
         socket.soTimeout = 0
         return true
     }
@@ -98,6 +117,8 @@ class RoomGate(
         private const val MAGIC = 0x43504C31
         private const val YES = 1
         private const val NO = 2
+        private const val FIRST = 3
+        private const val SECOND = 4
 
         fun code(ticket: UUID): String =
             ((ticket.leastSignificantBits and Long.MAX_VALUE) % 1000000).toString().padStart(6, '0')
@@ -106,8 +127,9 @@ class RoomGate(
             socket: Socket,
             game: UUID,
             ticket: UUID,
-        ) {
-            socket.soTimeout = 35000
+        ): Int {
+            // Two simultaneous requests may wait for two consecutive approval dialogs.
+            socket.soTimeout = 70000
             val out = DataOutputStream(socket.getOutputStream())
             out.writeInt(MAGIC)
             out.writeLong(game.mostSignificantBits)
@@ -115,14 +137,18 @@ class RoomGate(
             out.writeLong(ticket.mostSignificantBits)
             out.writeLong(ticket.leastSignificantBits)
             out.flush()
-            when (socket.getInputStream().read()) {
-                YES -> Unit
-                NO -> throw Declined()
-                else -> throw IOException("Room unavailable")
-            }
+            val seat =
+                when (socket.getInputStream().read()) {
+                    YES -> 0
+                    FIRST -> 1
+                    SECOND -> 3
+                    NO -> throw Declined()
+                    else -> throw IOException("Room unavailable")
+                }
             out.writeByte(YES)
             out.flush()
             socket.soTimeout = 0
+            return seat
         }
     }
 }

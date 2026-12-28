@@ -12,11 +12,12 @@ object SimConfig {
     /** Lockstep delay: a command made on tick T applies on tick T + this (100 ms). */
     const val COMMAND_DELAY_TICKS: Int = 3
 
-    /** Seats: the host (or solo) player, the joining player, and the AI rival. */
+    /** Seats: the host (or solo) player, first guest, AI rival, and optional second guest. */
     const val HOST_SEAT: Int = 0
     const val JOINER_SEAT: Int = 1
     const val RIVAL_SEAT: Int = 2
-    const val SEATS: Int = 3
+    const val THIRD_SEAT: Int = 3
+    const val SEATS: Int = 4
 
     /** Teams: the players and their rival. */
     const val ALLIES: Int = 0

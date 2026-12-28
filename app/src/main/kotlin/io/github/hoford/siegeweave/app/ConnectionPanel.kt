@@ -61,6 +61,8 @@ class ConnectionPanel(
     private var roomAddress = ""
     private var roomNote = ""
     private var wifi = false
+    private var trio = false
+    private var connected = 1
 
     private fun dp(value: Int) = (value * activity.resources.displayMetrics.density).toInt()
 
@@ -158,21 +160,21 @@ class ConnectionPanel(
         choose(error)
     }
 
-    fun verifying() {
+    fun verifying(waitingForThird: Boolean) {
         if (!dialog.isShowing) return
         handler.removeCallbacksAndMessages(null)
         nearby?.close()
         nearby = null
         generation++
-        page("Checking both games")
-        label("Connected. Checking the version and map data…")
+        page(if (waitingForThird) "Waiting for player 3" else "Checking game versions")
+        label(if (waitingForThird) "Stay here while the host accepts player 3." else "Checking the map data…")
         button("Cancel") { cancel() }
     }
 
     fun retry(count: Int) {
         if (!dialog.isShowing) return
         if (count >= 3) {
-            choose("No response. Check that both phones are using the same game and connection.")
+            choose("No response. Check that all phones are using the same game and connection.")
             return
         }
         retryLabel?.text = "Attempt $count of 3 failed. Retrying… Check that the host is still waiting."
@@ -183,11 +185,14 @@ class ConnectionPanel(
         connector.stop()
         page(if (host) "Host a game" else "Join a game")
         if (message.isNotEmpty()) label(message, 15, accent)
-        label("Pick the same connection on both phones.")
-        button("Wi-Fi   /   Same network", true) { wifi() }
-        label("Use a trusted home network. No pairing needed.", 14)
-        button("Bluetooth   /   Nearby") { radio() }
-        label("Works offline. The host can make their phone visible.", 14)
+        label("Use the same private Wi-Fi. No pairing needed.", 14)
+        if (host) {
+            button("Wi-Fi   /   2 players", true) { wifi() }
+            button("Wi-Fi   /   3 players", true) { wifi(true) }
+        } else {
+            button("Wi-Fi   /   Find a room", true) { wifi() }
+        }
+        button("Bluetooth   /   2 players") { radio() }
         button("Cancel") { cancel() }
     }
 
@@ -242,7 +247,7 @@ class ConnectionPanel(
     }
 
     private fun visible(until: Long) {
-        page("Waiting for a player")
+        page(if (trio) "$connected / 3 connected" else "Waiting for a player")
         val name = runCatching { activity.getSystemService(BluetoothManager::class.java)?.adapter?.name }.getOrNull()
         label(name ?: "This phone", 20, accent)
         val timer = label("")
@@ -291,29 +296,34 @@ class ConnectionPanel(
         scan?.start(prefs.getString("lastHost", null))
     }
 
-    private fun wifi() {
+    private fun wifi(three: Boolean = false) {
+        trio = three
+        connected = 1
         reset()
         connector.stop()
         wifi = true
         val network = runCatching { NearbyRooms.current(activity) }.getOrNull()
         if (network == null) {
-            choose("Connect both phones to the same private Wi-Fi network first.")
+            choose("Connect all phones to the same private Wi-Fi network first.")
             return
         }
         if (host) {
             page("Opening room…")
             back()
-            connector.openRoom(network, { port ->
+            connector.openRoom(network, trio, { count ->
+                connected = count
+                if (answer == null) waiting()
+            }, { port ->
                 roomAddress = "${network.address.hostAddress}:$port"
                 roomTitle = "Siegeweave $port"
-                roomNote = "Choose this room on the other phone, or enter its address."
+                roomNote = "Choose this room on each phone, or enter this address."
                 waiting()
                 nearby =
                     NearbyRooms(activity, network) {
                         roomNote = "Broadcast unavailable. Enter the address on the other phone."
                         if (answer == null) waiting()
                     }.also { rooms ->
-                        rooms.advertise(port) {
+                        rooms.advertise(port, if (trio) 3 else 2) {
                             roomTitle = it
                             if (answer == null) waiting()
                         }
@@ -325,7 +335,7 @@ class ConnectionPanel(
     }
 
     private fun waiting() {
-        page("Waiting for a player")
+        page(if (trio) "$connected / 3 connected" else "Waiting for a player")
         label(roomTitle, 20, accent)
         label(roomNote)
         label(roomAddress, 20, Color.WHITE).typeface = Typeface.MONOSPACE
@@ -336,7 +346,7 @@ class ConnectionPanel(
         number: String,
         reply: (Boolean) -> Unit,
     ) {
-        page("Check the number")
+        page(if (trio) "Accept player ${connected + 1}?" else "Check the number")
         label(number, 28, accent).typeface = Typeface.MONOSPACE
         label("Only accept if the same number appears on the other phone.")
         answer = reply

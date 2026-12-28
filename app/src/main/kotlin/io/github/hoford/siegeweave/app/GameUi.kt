@@ -179,7 +179,7 @@ class GameUi(
         CoopConnector(
             activity.applicationContext,
             onTransport = { link ->
-                verifyingConnection()
+                connections.verifying(link is io.github.hoford.siegeweave.net.TrioGuest && link.seat == 1)
                 game { attachTransport(link) }
             },
             onTried = ::retryConnection,
@@ -192,8 +192,6 @@ class GameUi(
         tried = count
         connections.retry(count)
     }
-
-    private fun verifyingConnection() = connections.verifying()
 
     private fun connectionDeclined() = connections.declined()
 
@@ -825,7 +823,9 @@ class GameUi(
             side.set("mission", mission.toFloat())
             for (n in 1..content.missions.size) side.set("is_$n", n == mission)
             side.set("meReady", meReady)
-            side.set("partnerReady", frame?.partnerReady == true)
+            side.set("players", (frame?.players ?: 2).toFloat())
+            side.set("readyCount", (frame?.readyCount ?: 0).toFloat())
+            side.set("pilot", (frame?.pilot ?: 1).toFloat())
             side.set("rtt", (frame?.stats?.get(0) ?: -1f).coerceAtLeast(0f))
         }
 

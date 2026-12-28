@@ -92,6 +92,9 @@ class CoopFrame(
     val difficulty: String,
     val meReady: Boolean,
     val partnerReady: Boolean,
+    val players: Int,
+    val readyCount: Int,
+    val pilot: Int,
     val paused: Boolean,
     /** The id of the co-op match on screen, matching [MatchFrame.matchId]; 0 outside a match. */
     val matchId: Int,
@@ -111,7 +114,8 @@ class CoopFrame(
         stage == link.stage && host == link.host && linked == link.linked && closeReason == reason &&
             mission == link.localLobby.mission && difficulty == link.localLobby.difficulty &&
             meReady == link.localLobby.ready && partnerReady == (link.remoteLobby?.ready == true) &&
-            paused == link.paused && matchId == id && reconnectSecs == seconds && stats.contentEquals(currentStats)
+            readyCount == link.readyCount && paused == link.paused && matchId == id && reconnectSecs == seconds &&
+            stats.contentEquals(currentStats)
 }
 
 /** Where the game sends what the RemoteCompose panels should show. Called on the render thread. */
@@ -600,7 +604,12 @@ class SiegeweaveGame(
                         if (point.mission ==
                             previewMission
                         ) {
-                            (screen as MatchScreen).receivePlan(point.x, point.y, point.start)
+                            (screen as MatchScreen).receivePlan(
+                                point.x,
+                                point.y,
+                                point.start,
+                                link.trio && point.author == if (link.host) 3 else 4 - link.seat,
+                            )
                         }
                     }
                 }
@@ -640,6 +649,9 @@ class SiegeweaveGame(
                     link.localLobby.difficulty,
                     link.localLobby.ready,
                     link.remoteLobby?.ready == true,
+                    if (link.trio) 3 else 2,
+                    link.readyCount,
+                    if (link.seat == 3) 3 else link.seat + 1,
                     link.paused,
                     id,
                     seconds,
@@ -662,7 +674,7 @@ class SiegeweaveGame(
         val session = link.session ?: return
         val sim =
             try {
-                simulation(start.mission, start.difficulty, start.seed, players = 2)
+                simulation(start.mission, start.difficulty, start.seed, players = if (link.trio) 3 else 2)
             } catch (e: RuntimeException) {
                 log("cannot start the match the host sent: ${e.message}")
                 link.close(Protocol.BYE_ERROR)
@@ -694,7 +706,7 @@ class SiegeweaveGame(
         if (session.service(sim)) m.screen.stateReplaced()
         while (true) {
             val mark = link.takeMark() ?: break
-            m.screen.mark(mark.x, mark.y, 1 - m.seat)
+            m.screen.mark(mark.x, mark.y, if (m.seat == 0) 1 else 0)
         }
         m.screen.paused = link.paused
         downSeconds = if (link.linked || sim.finished) 0f else downSeconds + delta

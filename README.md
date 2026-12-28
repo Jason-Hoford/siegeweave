@@ -1,10 +1,25 @@
 # Siegeweave Forge
 
-## Forge 5.1 · Final Flight
+## Forge 5.2 · Wi-Fi co-op for two or three players
 
-**[Download the Android APK](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-5.1/Siegeweave-Forge-5.1.apk)** · [Release notes and checksum](https://github.com/Jason-Hoford/siegeweave/releases/tag/forge-v0.0.1-5.1) · [21-mission strategy guide](docs/CAMPAIGN-GUIDE.md)
+**[Download the Android APK](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-5.2/Siegeweave-Forge-5.2.apk)** · [Release notes and checksum](https://github.com/Jason-Hoford/siegeweave/releases/tag/forge-v0.0.1-5.2) · [21-mission strategy guide](docs/CAMPAIGN-GUIDE.md)
 
-Install the same APK on both phones for co-op. Keep your current Forge installation in place when updating so your saves stay on the phone. This playtest uses a development signing key.
+Install 5.2 on every phone. Earlier builds cannot join this version. Keep your current Forge installation in place when updating so your saves stay on the phone. This playtest uses a development signing key.
+
+### Play together over Wi-Fi
+
+![Android host menu with two and three-player Wi-Fi rooms](docs/coop/pick52.png)
+
+
+1. Connect every phone to the same trusted home Wi-Fi network.
+2. One person taps **Host Game** and chooses **Wi-Fi / 2 players** or **Wi-Fi / 3 players**, counting the host.
+3. Each guest taps **Join Game → Wi-Fi / Find a room** and selects the same room. If discovery is unavailable, enter the full address and port shown on the host.
+4. The host compares each six-digit number with the corresponding guest and accepts each separately. The first guest in a trio waits while the second joins.
+5. Pick a mission, sketch a plan and tap **Ready** on each phone. Check the ready count. All three pilots share the core, Flux and army reserve. The third ship starts between the other two.
+
+Bluetooth still supports two players. If only two people are available, choose a two-player room from the start. [Connection tips and test checklist](docs/COOP-PLAYTEST.md)
+
+### Final Flight and the workshop
 
 ![Ember shown in the Android workshop](docs/forge/workshop-51.png)
 
@@ -13,7 +28,7 @@ Install the same APK on both phones for co-op. Keep your current Forge installat
 - **Campaign** keeps the existing three-set selector, all 21 missions, gates, blue lava and the expanded roster from [the upstream campaign update](https://github.com/hoford/siegeweave/commit/56d82af). First Light, Rift Circuit and Ashen Stars use the same battle rules as that update.
 - **Field Guide** opens a workshop. Select a troop or structure to see its artwork, stats, role, strengths and weaknesses. Controls and Strategy are still available in the top tabs.
 - **Settings** opens the cockpit. Open Controller and press a face button to light it on the diagram. Tap two assignments to swap them. Match X still handles pads with reversed labels.
-- **Co-op** opens a launch bay with the connection choices on the left. The two-player connection protocol is unchanged.
+- **Co-op** opens a launch bay with the connection choices on the left. Two-player matches retain the original lockstep scheduling.
 - **Briefing and Pause** keep the actual map visible. Counterstrike uses an ice backdrop behind its briefing card. Pausing dims the battlefield and softens it when Android can capture the game surface.
 - **After the battle** watch the core fall, then compare both teams as the counters roll up. Victory has a 14-second soundtrack tied to Sound effects. Tap to skip or use Back during playback. The host still chooses the next mission in co-op.
 
@@ -21,7 +36,7 @@ The team score adds 1 point per Flux mined, 10 per enemy unit destroyed and 25 p
 
 ### 21-mission campaign
 
-Build with `./gradlew :app:assembleForge`. Install `app/build/outputs/apk/forge/app-forge.apk` on **both** devices for co-op. Install over 4.6 with the same signing key to keep campaign progress. Wins on Relay Junction and Twin Foundries move to missions 9 and 16. New missions unlock as you win the preceding battle.
+Build with `./gradlew :app:assembleForge`. Install `app/build/outputs/apk/forge/app-forge.apk` on **all** devices for co-op. Install over 4.6 with the same signing key to keep campaign progress. Wins on Relay Junction and Twin Foundries move to missions 9 and 16. New missions unlock as you win the preceding battle.
 
 Choose a set on the campaign screen. Each introduces a new troop, with up to six types available in any battle.
 
@@ -56,7 +71,7 @@ Choose a set on the campaign screen. Each introduces a new troop, with up to six
 
 ## Planning and mining
 
-**Draw before Ready.** In the solo briefing or co-op lobby, drag directly on the map. Your routes appear in teal and your partner’s in gold. Tap to mark a spot. Undo removes your last stroke. Clear Mine leaves your partner’s marks intact. Plans are temporary and disappear when you start or switch maps.
+**Draw before Ready.** In the solo briefing or co-op lobby, drag directly on the map. Your routes appear in teal and the other pilots’ in gold and violet. Tap to mark a spot. Undo removes your last stroke. Clear Mine leaves your partner’s marks intact. Plans are temporary and disappear when you start or switch maps.
 
 ![Sketching a route in Counterstrike before starting](docs/forge/plan.png)
 
@@ -83,13 +98,13 @@ The current source gives the rival an opening delay of 8 seconds on Easy, 6 on N
 ## Play together
 
 
-Install the same APK on both phones. Choose **Host Game** on one and **Join Game** on the other. Start with **Wi-Fi** on the same trusted home network. Tap the room with the matching number, compare the six digits and accept on the host. If the list is empty, enter the address shown on the host, including the port.
+Install the same APK on every phone. Choose **Host Game** on one and **Join Game** on each guest. Start with **Wi-Fi** on the same trusted home network. Tap the room with the matching number, compare the six digits and accept on the host. If the list is empty, enter the address shown on the host, including the port.
 
 **No router?** Choose **Bluetooth** on both. Allow nearby devices, let the host be visible and select the host’s phone. The host can renew visibility without leaving the waiting screen.
 
-[Two-phone checklist and troubleshooting](docs/COOP-PLAYTEST.md) · [What changed and how we tested it](docs/COOP-TESTS.md)
+[Co-op checklist and troubleshooting](docs/COOP-PLAYTEST.md) · [What changed and how we tested it](docs/COOP-TESTS.md)
 
-<img src="docs/coop/connection.png" width="560" alt="Android connection choices for local Wi-Fi or nearby Bluetooth">
+<img src="docs/coop/pick52.png" width="560" alt="Android connection choices for local Wi-Fi or nearby Bluetooth">
 
 ## Install and play solo
 
@@ -97,7 +112,7 @@ This visual fork of [hoford’s Siegeweave](https://github.com/hoford/siegeweave
 Open the APK on Android 8 or newer, then choose **Siegeweave Forge → Play Solo → First Outpost** in landscape.
 This development-signed playtest installs alongside the original with separate progress.
 
-[Release and checksum](https://github.com/Jason-Hoford/siegeweave/releases/tag/forge-v0.0.1-5.1) · [Screenshots, build instructions and test notes](FORGE.md)
+[Release and checksum](https://github.com/Jason-Hoford/siegeweave/releases/tag/forge-v0.0.1-5.2) · [Screenshots, build instructions and test notes](FORGE.md)
 
 ![Forge running First Outpost on Android](docs/forge/outpost.webp)
 
