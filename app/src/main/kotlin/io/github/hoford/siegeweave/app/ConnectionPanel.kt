@@ -116,7 +116,13 @@ class ConnectionPanel(
         label(title, 24, Color.WHITE)
         if (!dialog.isShowing) {
             dialog.show()
-            dialog.window?.setLayout(minOf(dp(420), activity.resources.displayMetrics.widthPixels - dp(28)), -2)
+            dialog.window?.apply {
+                val w = activity.resources.displayMetrics.widthPixels
+                setLayout((w * 0.43f).toInt().coerceIn(dp(320), dp(420)).coerceAtMost(w - dp(28)), -2)
+                setGravity(Gravity.START or Gravity.CENTER_VERTICAL)
+                attributes = attributes.apply { x = dp(14) }
+                setDimAmount(0.18f)
+            }
         }
     }
 

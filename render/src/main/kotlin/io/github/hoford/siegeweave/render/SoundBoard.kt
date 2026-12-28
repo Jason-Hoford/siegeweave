@@ -87,7 +87,8 @@ class SoundBoard : Disposable {
                 }
 
                 is MatchEnded -> {
-                    play(if ((e.outcome == Outcome.ALLIES_WON) == (team == 0)) "won" else "lost", 0.8f, 0)
+                    // Victory audio follows the skippable score timeline.
+                    if ((e.outcome == Outcome.ALLIES_WON) != (team == 0)) play("lost", 0.8f, 0)
                 }
 
                 else -> {}

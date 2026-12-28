@@ -19,7 +19,7 @@ android {
             libs.versions.targetSdk
                 .get()
                 .toInt()
-        versionCode = 11
+        versionCode = 12
         versionName = "0.0.1"
     }
 
@@ -33,7 +33,7 @@ android {
         create("forge") {
             initWith(getByName("debug"))
             applicationIdSuffix = ".forge"
-            versionNameSuffix = "-forge.5.0"
+            versionNameSuffix = "-forge.5.1"
             signingConfig = signingConfigs.getByName("debug")
             isDebuggable = false
             matchingFallbacks += "debug"

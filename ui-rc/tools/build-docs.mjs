@@ -470,36 +470,35 @@ function fieldGuide(mode) {
     ["fabricator", "Train", "Tap a Fabricator or use Interact over it.", "Cycle with LB / RB. Interact again to confirm."],
     ["bulwark", "Launch", "Open ARMY to choose troops from reserve.", "Cycle with LB / RB. Press Army again to send."],
   ];
-  const compact = mode !== "controls";
-  const data = mode === "controls" ? controls : (mode === "structures" ? structures : units).map((item) => [
-    item.id, item.name + "  /  " + roles[item.id], tactics[item.id],
-    mode === "structures" ? item.tiers[0].cost + " Flux" :
-      item.hp + " HP   " + item.impact + " HIT   " + item.production + "s",
-  ]);
-  const card = ([id, name, tip, detail]) => row([
-    picture(id, compact ? 38 : 44), gap(8),
-    column([
-      row([bold(name, 14, C.cyan), ...(compact ? [gap(14), bold(detail, 11, C.amber)] : [])]),
-      vgap(2), text(tip, 10),
-      ...(mode === "controls" ? [] : [
-        vgap(2), row([bold("GOOD  ", 9, C.cyan), text(matchups[id][0], 10), gap(10), bold("WEAK  ", 9, C.amber), text(matchups[id][1], 10)]),
-      ]),
-      ...(compact ? [] : [vgap(3), text(detail, 10, C.soft)]),
-    ]),
-  ], { modifiers: [{ width: 372 }, { height: compact ? 60 : 82 }, { background: C.card }, { padding: 8 }] });
-  const rows = [];
-  if (mode === "units") {
-    for (let i = 0; i < data.length; i += 3) rows.push(vgap(7), row(data.slice(i, i + 3).flatMap(([id, name, tip, detail]) => [
-      column([
-        row([picture(id, 28), gap(6), column([bold(name, 12, C.cyan), text(detail, 10, C.amber)])]),
-        vgap(3), text(tip, 10, C.text, { modifiers: [{width: 230}] }),
-        vgap(2), text("Weak to " + matchups[id][1], 10, C.soft),
-      ], { modifiers: [{width: 248}, {height: 88}, {background: C.card}, {padding: 7}] }), gap(6),
-    ])));
-  } else {
-    for (let i = 0; i < data.length; i += 2) rows.push(vgap(8), row([card(data[i]), gap(8), card(data[i + 1])]));
+  if (mode !== "controls") {
+    const items = mode === "structures" ? structures : units;
+    const focus = items.map((_, i) => d.v("inspect_" + i, i === 0 ? 1 : 0));
+    const tabs = items.flatMap(({name}, i) => [
+      button(name, "inspect_guide", {value:i, width:164, height:27, size:13, mark:focus[i]}), vgap(3),
+    ]);
+    const specimens = items.map(({id}, i) =>
+      showWide(focus[i], 240, 240, row([gap(43),picture(id,154)])));
+    const cards = items.map((item, i) => {
+      const {id,name} = item;
+      const info = mode === "structures" ? item.tiers[0].cost + " Flux" :
+        item.hp + " HP    " + item.impact + " HIT    " + item.production + "s";
+      const note = (value) => text(value, 13, C.text, {modifiers:[{width:278}]});
+      return showWide(focus[i], 316, 266, column([
+        bold(name,22), vgap(3), bold(roles[id],13,C.cyan), vgap(9), bold(info,14,C.amber),
+        vgap(14),note(tactics[id]),vgap(14),bold("GOOD AGAINST",11,C.cyan),vgap(3),note(matchups[id][0]),
+        vgap(12),bold("WEAK AGAINST",11,C.amber),vgap(3),note(matchups[id][1]),
+      ],{modifiers:[{width:316},{height:266},{background:"#EA0B1D31"},{padding:14}]}));
+    });
+    add(d,fullScreen([head,vgap(10),row([column(tabs),row(specimens),row(cards)])],"#46061121"));
+    return;
   }
-  add(d, fullScreen([head, ...rows], "#ED061121"));
+  const card = ([id,name,tip,detail]) => row([picture(id,44),gap(8),
+    column([bold(name,14,C.cyan),vgap(2),text(tip,10),vgap(3),text(detail,10,C.soft)])],
+    {modifiers:[{width:372},{height:82},{background:C.card},{padding:8}]});
+  const rows = [];
+  for (let i=0;i<controls.length;i+=2) rows.push(vgap(8),row([card(controls[i]),gap(8),card(controls[i+1])]));
+  add(d, fullScreen([head,...rows],"#77061121"));
+
 }
 
 function palette(m) {
@@ -837,7 +836,7 @@ function missionSelect(set) {
 }
 
 const sideCard = (children) =>
-  column(children, { modifiers: ["fillMaxSize", { background: C.card }, { padding: 14 }], verticalAlignment: "center" });
+  column(children, { modifiers: ["fillMaxSize", { background: "#BE081426" }, { padding: 14 }], verticalAlignment: "center" });
 const inner = LAYOUT.sideCard - 28;
 
 /** A row of buttons to pick a difficulty. */
@@ -951,7 +950,10 @@ function lobbyCoop() {
 
 /** Full-screen messages while two phones find each other, and when that fails. */
 function connecting() {
-  dialog(new Doc("connect_host", 800, 360), [
+  const bay = (doc,children) => add(doc,column([column(children,{
+    modifiers:[{background:C.card},{padding:16}],
+  })],{modifiers:["fillMaxSize",{padding:24}],verticalAlignment:"center"}));
+  bay(new Doc("connect_host", 800, 360), [
     bold("HOSTING A GAME", 24),
     vgap(10),
     text("Waiting for your partner to tap Join game on their phone.", 13),
@@ -960,7 +962,7 @@ function connecting() {
     button("CANCEL", "leave", { width: 140 }),
   ]);
   const join = new Doc("connect_join", 800, 360);
-  dialog(join, [
+  bay(join, [
     bold("LOOKING FOR A HOST", 24),
     vgap(10),
     text("Ask your partner to tap Host game on their phone.", 13),
@@ -1024,19 +1026,14 @@ function netStats() {
 
 function pause() {
   const d = new Doc("pause", 800, 360);
-  dialog(d, [
-    row([rule(40, 2, C.ally), gap(14), bold("PAUSED", 24), gap(14), rule(40, 2, C.rival)]),
-    vgap(14),
-    row([
-      button("RESUME", "resume", { width: 150, color: C.accent }),
-      // Only the solo player or the co-op host can restart.
-      showWide(d.v("leader", 1), 160, 44, row([gap(10), button("RESTART", "retry", { width: 150 })])),
-    ]),
-    vgap(10),
-    row([button("FIELD GUIDE", "guide", { value: "units", width: 150 }), gap(10),
-      button("STRATEGY", "guide", { value: "current", width: 150 })]), vgap(10),
-    row([button("SETTINGS", "settings", { width: 150 }), gap(10), button("QUIT", "quit", { width: 150, color: C.danger })]),
-  ]);
+  const option = (label, action, opts={}) => button(label, action, {width:232,height:37,...opts});
+  add(d,fullScreen([
+    bold("PAUSED",24),vgap(12),option("RESUME","resume",{color:C.accent}),vgap(5),
+    showTall(d.v("leader",1),232,42,column([option("RESTART","retry"),vgap(5)])),
+    option("FIELD GUIDE","guide",{value:"units"}),vgap(5),
+    option("STRATEGY","guide",{value:"current"}),vgap(5),
+    option("SETTINGS","settings"),vgap(5),option("QUIT","quit",{color:C.danger}),
+  ],"#AD030D1A"));
 }
 
 const RESULTS = {
@@ -1049,37 +1046,40 @@ function results(id, [heading, color]) {
   const d = new Doc(`results_${id}`, 800, 360);
   const leader = d.v("leader", 1);
   const line = (label, a, b) =>
-    row([text(label, 12, C.soft, { modifiers: [{ width: 130 }] }), { box: { modifiers: [{ width: 70 }], children: [num(d.v(a), 14, C.ally)] } }, num(d.v(b), 14, C.rival)]);
-  dialog(d, [
-    bold(heading, 24, color),
+    row([text(label, 14, C.soft, { modifiers: [{ width: 156 }] }), { box: { modifiers: [{ width: 70 }], children: [num(d.v(a), 14, C.ally)] } }, num(d.v(b), 14, C.rival)]);
+  add(d, column([
+    bold(heading, 30, color),
     vgap(4),
     row([num(d.v("minutes"), 14), text(":", 14), num(d.v("tens"), 14), num(d.v("ones"), 14)]),
     vgap(10),
     column([
       row([
-        text("MATCH TOTALS", 10, C.soft, { modifiers: [{ width: 130 }] }),
+        text("MATCH TOTALS", 10, C.soft, { modifiers: [{ width: 156 }] }),
         text("ALLIES", 10, C.ally, { modifiers: [{ width: 70 }] }),
         text("RIVAL", 10, C.rival),
       ]),
       vgap(3),
-      rule(250, 1, "#FF34536B"),
+      rule(296, 1, "#FF34536B"),
       vgap(3),
-      line("Flux mined", "minedA", "minedB"),
-      line("Units launched", "launchedA", "launchedB"),
-      line("Units destroyed", "killsA", "killsB"),
-      line("Structures built", "builtA", "builtB"),
-      line("Ships lost", "shipsA", "shipsB"),
+      vgap(4),line("Flux mined", "minedA", "minedB"),
+      vgap(4),line("Units launched", "launchedA", "launchedB"),
+      vgap(4),line("Units destroyed", "killsA", "killsB"),
+      vgap(4),line("Structures built", "builtA", "builtB"),
+      vgap(4),line("Ships lost", "shipsA", "shipsB"),
     ]),
-    vgap(14),
+    vgap(12),
+    row([bold("TOTAL SCORE",15),gap(38),num(d.v("totalScore"),26,C.amber)]),
+    vgap(8),
     showTall(`(1 - ${leader})`, 240, 22, text("The host picks what comes next.", 12, C.soft), "center"),
-    row([
+    showTall(d.v("finished"),420,46,row([
       showWide(leader, 130, 44, row([button("AGAIN", "retry", { width: 120 }), gap(10)])),
       ...(id === "won"
         ? [showWide(`${leader} * ${d.v("hasNext")}`, 160, 44, row([button("NEXT MISSION", "next", { width: 150, color: C.accent }), gap(10)]))]
         : []),
       button("QUIT", "quit", { width: 120 }),
-    ]),
-  ]);
+    ])),
+    showTall("(1 - " + d.v("finished") + ")",300,46,text("Tap to skip",14,C.soft)),
+  ],{modifiers:["fillMaxSize",{padding:26}],verticalAlignment:"center"}));
 }
 
 /** Settings the app keeps. `id` is the key the host stores and the value of the `toggle` action. */
@@ -1108,7 +1108,7 @@ function controller() {
   const colors = ["#FF79E3A9", "#FFFF938F", C.soft, C.cyan, C.amber];
   const mappings = [0, 1, 3, 4, 2].flatMap(i => [
     button("", "map_button", {
-      value: i, width: 356, height: 42, describe: names[i], mark: d.v("selected_" + i),
+      value: i, width: 356, height: 34, describe: names[i], mark: d.v("selected_" + i),
       sub: row([
         { box: { modifiers: [{ width: 154 }], horizontalAlignment: "start", children: [bold(names[i], 14, colors[i])] } },
         ...Object.entries(actions).map(([key, label]) => showWide(d.v("button_" + i + "_" + key), 166, 22, bold(label, 14))),
@@ -1122,10 +1122,6 @@ function controller() {
       sub: row([showWide(on, 142, 20, bold("Inverted Y", 12, C.cyan)), showWide("(1 - " + on + ")", 142, 20, text("Normal Y", 12, C.soft))]),
     });
   }
-  const rowKey = (key, action) => row([
-    {box:{modifiers:[{width:102}],horizontalAlignment:"start",children:[bold(key,13,C.cyan)]}},
-    {box:{modifiers:[{width:218}],horizontalAlignment:"start",children:[bold(action,13)]}},
-  ]);
   const active = d.v("calibrating");
   add(d, fullScreen([
     row([bold("CONTROLLER",20),gap(16),
@@ -1135,8 +1131,10 @@ function controller() {
       stretch(),button("Reset defaults","reset_controller",{width:140,height:38,size:13}),gap(10),
       button("BACK","back",{width:100,height:38,color:C.accent})]),
     vgap(12),
-    row([column([bold("BUTTON ASSIGNMENTS",12,C.cyan),vgap(8),...mappings]),gap(22),
-      column([
+    row([column([
+        row([bold("LT   Upgrade",12,C.cyan),gap(25),bold("LB / RB   Cycle",12),gap(25),bold("RT   Build",12,C.amber)]),
+        vgap(160),row([axis("Left stick   /   Fly","invert_flight"),gap(10),axis("Right stick   /   Aim","invert_cursor")]),
+      ]),gap(50),column([
         row([bold("BUTTON CHECK",12,C.cyan),gap(18),
           showWide(d.v("idle"),173,18,text("Press a face button",12,C.soft)),
           ...names.map((name,i)=>showWide(d.v("last_"+i),173,18,bold(name,13,colors[i])))]),
@@ -1147,13 +1145,9 @@ function controller() {
               showWide(d.v("reversed"),194,20,bold("X and Y corrected",13)),
               showWide("(1 - "+d.v("reversed")+")",194,20,text("X and Y reversed?",13)),
               bold("Match X  >",14)]))])}),
-        vgap(9),
-        column([rowKey("LB / RB","Cycle choices"),vgap(6),rowKey("LT / L2","Upgrade under ship"),vgap(6),rowKey("RT / R2","Build under ship")],
-          {horizontalAlignment:"center",verticalAlignment:"center",modifiers:[{width:362},{height:80},{background:C.card}]}),
-        vgap(10),bold("STICKS    /    Tap to invert vertical movement",11,C.cyan),vgap(6),
-        row([axis("Left stick   /   Fly","invert_flight"),gap(10),axis("Right stick   /   Aim","invert_cursor")]),
+        vgap(8), ...mappings,
       ])]),
-  ], "#F5071425"));
+  ], "#15071425"));
 }
 
 function settings() {
@@ -1161,22 +1155,21 @@ function settings() {
   const toggle = s => {
     const on = d.v("set_" + s.id);
     return button("", "toggle", {
-      value: s.id, describe: s.label, width: 355, height: 48,
+      value: s.id, describe: s.label, width: 355, height: 32,
       sub: row([{box:{modifiers:[{width:254}],horizontalAlignment:"start",children:[bold(s.label,15)]}},
         showWide(on, 56, 22, bold("ON", 14, C.cyan)), showWide("(1 - " + on + ")", 56, 22, bold("OFF", 14, C.soft))]),
     });
   };
   const pad = d.v("pad");
-  add(d, fullScreen([
-    row([symbol("settings", 22), gap(12), bold("SETTINGS", 21), stretch(), button("BACK","back",{width:108,height:40})]),
-    vgap(14),
-    button("", "controller", {width:726,height:64,color:C.accent,describe:"Controller settings",
-      sub:row([bold("CONTROLLER",16),gap(16),showWide(pad,126,22,bold("Connected",14,C.cyan)),
-        showWide("(1 - " + pad + ")",126,22,text("Disconnected",13,C.soft)),
-        showWide(pad,150,22,row([text("X  ",12,C.soft),num(d.v("axisX"),13),gap(14),text("Y  ",12,C.soft),num(d.v("axisY"),13)])),gap(16),bold("Buttons & sticks   >",14)])}),
-    vgap(14),
-    ...[0,2,4].flatMap(i => [row([toggle(SETTINGS[i]),gap(16),toggle(SETTINGS[i+1])]),vgap(8)]),
-  ], "#F5071425"));
+  add(d,row([stretch(),column([
+    row([symbol("settings",22),gap(10),bold("SETTINGS",21),gap(80),button("BACK","back",{width:112,height:37})]),
+    vgap(8),
+    button("", "controller", {width:355,height:48,color:C.accent,describe:"Controller settings",
+      sub:row([bold("CONTROLLER",15),gap(15),
+        showWide(pad,166,22,row([text("X  ",12),num(d.v("axisX"),13),gap(14),text("Y  ",12),num(d.v("axisY"),13)])),
+        showWide("(1 - "+pad+")",166,22,text("Disconnected",13)),bold(">",16)])}),
+    vgap(8),...SETTINGS.flatMap(s=>[toggle(s),vgap(4)]),
+  ])],{modifiers:["fillMaxSize",{background:"#33061121"},{padding:20}],verticalAlignment:"center"}));
 }
 
 // ---- Write, validate, compile --------------------------------------------------------------------------

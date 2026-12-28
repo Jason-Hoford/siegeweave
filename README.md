@@ -1,6 +1,25 @@
 # Siegeweave Forge
 
-## Forge 5.0 · 21-mission playtest
+## Forge 5.1 · Final Flight
+
+**[Download the Android APK](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-5.1/Siegeweave-Forge-5.1.apk)** · [Release notes and checksum](https://github.com/Jason-Hoford/siegeweave/releases/tag/forge-v0.0.1-5.1) · [21-mission strategy guide](docs/CAMPAIGN-GUIDE.md)
+
+Install the same APK on both phones for co-op. Keep your current Forge installation in place when updating so your saves stay on the phone. This playtest uses a development signing key.
+
+![Ember shown in the Android workshop](docs/forge/workshop-51.png)
+
+### What to try
+
+- **Campaign** keeps the existing three-set selector, all 21 missions, gates, blue lava and the expanded roster from [the upstream campaign update](https://github.com/hoford/siegeweave/commit/56d82af). First Light, Rift Circuit and Ashen Stars use the same battle rules as that update.
+- **Field Guide** opens a workshop. Select a troop or structure to see its artwork, stats, role, strengths and weaknesses. Controls and Strategy are still available in the top tabs.
+- **Settings** opens the cockpit. Open Controller and press a face button to light it on the diagram. Tap two assignments to swap them. Match X still handles pads with reversed labels.
+- **Co-op** opens a launch bay with the connection choices on the left. The two-player connection protocol is unchanged.
+- **Briefing and Pause** keep the actual map visible. Counterstrike uses an ice backdrop behind its briefing card. Pausing dims the battlefield and softens it when Android can capture the game surface.
+- **After the battle** watch the core fall, then compare both teams as the counters roll up. Victory has a 14-second soundtrack tied to Sound effects. Tap to skip or use Back during playback. The host still chooses the next mission in co-op.
+
+The team score adds 1 point per Flux mined, 10 per enemy unit destroyed and 25 per structure built. Launches and ship losses are shown for context. This score is for display only. Campaign progress is recorded before the animation and skipping preserves the totals.
+
+### 21-mission campaign
 
 Build with `./gradlew :app:assembleForge`. Install `app/build/outputs/apk/forge/app-forge.apk` on **both** devices for co-op. Install over 4.6 with the same signing key to keep campaign progress. Wins on Relay Junction and Twin Foundries move to missions 9 and 16. New missions unlock as you win the preceding battle.
 
@@ -15,6 +34,8 @@ Choose a set on the campaign screen. Each introduces a new troop, with up to six
 **[Archived Forge 4.5 APK (5 MB)](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-4.5/Siegeweave-Forge-4.5.apk)** · [Watch the 20-second comparison](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-1/Before-and-after.mp4) · [Gameplay at normal speed](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-1/Real-Time.mp4)
 
 ## Controller setup
+
+![Android controller check with X highlighted](docs/forge/controller-51.png)
 
 | Default controls | Action |
 | --- | --- |
@@ -45,7 +66,7 @@ Choose a set on the campaign screen. Each introduces a new troop, with up to six
 
 **Check the Field Guide** from the title screen or Pause. Compare all nine troops and eight structures before choosing your production.
 
-![Troop matchups](docs/forge/field-guide.png)
+
 
 ### Campaign strategy and balance
 
@@ -76,7 +97,7 @@ This visual fork of [hoford’s Siegeweave](https://github.com/hoford/siegeweave
 Open the APK on Android 8 or newer, then choose **Siegeweave Forge → Play Solo → First Outpost** in landscape.
 This development-signed playtest installs alongside the original with separate progress.
 
-[Release and checksum](https://github.com/Jason-Hoford/siegeweave/releases/tag/forge-v0.0.1-4.5) · [Screenshots, build instructions and test notes](FORGE.md)
+[Release and checksum](https://github.com/Jason-Hoford/siegeweave/releases/tag/forge-v0.0.1-5.1) · [Screenshots, build instructions and test notes](FORGE.md)
 
 ![Forge running First Outpost on Android](docs/forge/outpost.webp)
 
