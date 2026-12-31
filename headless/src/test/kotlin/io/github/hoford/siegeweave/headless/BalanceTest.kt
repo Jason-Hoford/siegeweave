@@ -36,13 +36,15 @@ class BalanceTest {
     @Test
     fun campaignScalesOnlyRivalFundsForTeamSizeAndDifficulty() {
         for (mission in content.missions) {
-            for (players in 1..2) {
+            for (players in 1..3) {
                 var previous = 0
                 for (skill in content.difficulties) {
                     val sim = Simulation(MatchSetup(content.catalog, mission, skill, 1, players))
                     val scale =
                         if (players == 1) {
                             skill.incomeMilli * mission.rival.income / 1000
+                        } else if (players == 3) {
+                            skill.trioIncomeMilli * mission.rival.trioIncome / 1000
                         } else {
                             skill.coopIncomeMilli * mission.rival.coopIncome / 1000
                         }
@@ -58,6 +60,20 @@ class BalanceTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun thirdPilotMovesAndReplaysIndependentlyOfTheRival() {
+        fun replay() = play(content, 7, "normal", 3, 42, maxTicks = 600, paced = true)
+        val first = replay()
+        val sim = first.sim
+        val start = Simulation(sim.setup)
+        for (seat in listOf(SimConfig.THIRD_SEAT, SimConfig.RIVAL_SEAT)) {
+            val ship = sim.ships[seat]
+            val origin = start.ships[seat]
+            assertTrue(ship.x != origin.x || ship.y != origin.y)
+        }
+        assertEquals(first.hash, replay().hash)
     }
 
     @Test

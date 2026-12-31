@@ -60,6 +60,27 @@ data class SwitchBridges(
     override val player: Int,
 ) : Command
 
+/** A pilot can spend one charge on any power. Durations use simulation time. */
+enum class Power(
+    val seconds: Int,
+) {
+    OVERDRIVE(8),
+    SHIELD(7),
+    GRAVITY(6),
+    EMP(3),
+    ;
+
+    companion object {
+        const val RECHARGE = 90 * SimConfig.TICK_HZ
+        const val EMP_RADIUS = 3 * Fx.ONE
+    }
+}
+
+data class Activate(
+    override val player: Int,
+    val power: Power,
+) : Command
+
 enum class Reject {
     BAD_PLAYER,
     MATCH_OVER,
@@ -138,6 +159,11 @@ data class CoreHit(
 data class BreachBlow(
     val x: Int,
     val y: Int,
+) : SimEvent
+
+data class PowerUsed(
+    val seat: Int,
+    val power: Power,
 ) : SimEvent
 
 data class JamPulse(

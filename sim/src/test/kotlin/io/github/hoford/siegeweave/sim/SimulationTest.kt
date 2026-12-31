@@ -10,6 +10,75 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SimulationTest {
+    @Test
+    fun pilotsCombinePowersWithoutSpendingDuplicateCharges() {
+        val sim = match(players = 3)
+        assertEquals(Reject.NOTHING_NEAR, sim.order(Activate(0, Power.OVERDRIVE)))
+        assertEquals(Reject.NOTHING_NEAR, sim.order(Activate(0, Power.EMP)))
+        assertEquals(0, sim.recharge(0))
+        sim.units.add(81, SKIMMER, 0, Fx.center(6), Fx.center(3), 20000)
+        sim.step()
+        val x = sim.units.x[0]
+        sim.step(listOf(Activate(0, Power.OVERDRIVE), Activate(1, Power.OVERDRIVE), Activate(3, Power.SHIELD)))
+        assertEquals(
+            1,
+            sim.events
+                .filterIsInstance<CommandRejected>()
+                .single()
+                .command.player,
+        )
+        assertEquals(Power.RECHARGE - 1, sim.recharge(0))
+        assertEquals(0, sim.recharge(1))
+        assertTrue(sim.remaining(0, Power.SHIELD) > 0)
+        assertTrue(sim.units.x[0] - x > CATALOG.units[SKIMMER].speed)
+        val copy = match(players = 3)
+        copy.load(sim.save())
+        assertEquals(sim.stateHash(), copy.stateHash())
+        assertEquals(Reject.NOT_AVAILABLE, sim.order(Activate(0, Power.GRAVITY)))
+        copy.step()
+        sim.run(Power.RECHARGE - 2)
+        copy.run(Power.RECHARGE - 2)
+        assertEquals(0, sim.recharge(0))
+        assertEquals(0, sim.remaining(0, Power.OVERDRIVE))
+        assertEquals(sim.stateHash(), copy.stateHash())
+    }
+
+    @Test
+    fun gravityCancelsOverdriveAndShieldReducesGunDamage() {
+        fun wave(vararg commands: Command): Pair<Int, Int> {
+            val sim = match(start = listOf(start(SENTINEL, 1, 10, 2)))
+            sim.units.add(42, SKIMMER, 0, Fx.center(8), Fx.center(3), 20000)
+            sim.structures.single().cooldown = 2
+            sim.step()
+            sim.step(commands.toList())
+            return sim.units.x[0] to sim.units.hp[0]
+        }
+        val normal = wave()
+        val slow = Activate(2, Power.GRAVITY)
+        assertTrue(wave(slow).first < normal.first)
+        assertEquals(normal, wave(slow, Activate(0, Power.OVERDRIVE)))
+        assertEquals(14000, normal.second)
+        assertEquals(15800, wave(Activate(0, Power.SHIELD)).second)
+    }
+
+    @Test
+    fun empOnlyJamsThreeNearbyEnemyGuns() {
+        val sim =
+            match(
+                start =
+                    (7..10).map { start(SENTINEL, 1, it, 2) } +
+                        listOf(start(SENTINEL, 0, 8, 4), start(SENTINEL, 1, 18, 2)),
+            )
+        sim.units.add(43, BREAKER, 0, Fx.center(8), Fx.center(3), 250000)
+        sim.step()
+        assertNull(sim.order(Activate(0, Power.EMP)))
+        val jammed = sim.structures.filter { it.jamTicks > 0 }
+        assertEquals(3, jammed.size)
+        assertTrue(jammed.all { it.team == 1 && it.x in 7..10 })
+        sim.run(3 * SimConfig.TICK_HZ)
+        assertTrue(jammed.all { it.jamTicks == 0 })
+    }
+
     // ---- Building -----------------------------------------------------------------------------------------
 
     @Test

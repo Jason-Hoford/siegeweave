@@ -50,11 +50,14 @@ class MatchScreen(
     private val seat: Int,
     private val insets: Insets,
     private val preview: Boolean = false,
+    private val shared: Boolean = false,
+    private val watching: Boolean = false,
 ) : ScreenAdapter() {
     private val sim: Simulation = runner.sim
     private val world = WorldRenderer(assets, sim, seat)
+    private val fixed = shared || watching
     private val camera =
-        if (preview) {
+        if (preview || fixed) {
             WorldCamera(sim.map.width, sim.map.height)
         } else {
             WorldCamera(sim.map.width, sim.map.height, TILES_HIGH, MARGIN_TILES, TILES_WIDE)
@@ -91,6 +94,11 @@ class MatchScreen(
     var sensitive = false
     private var padMoving = false
 
+    fun padZoom(factor: Float) {
+        if (!fixed && !preview && !paused && !sim.finished) camera.zoomBy(factor)
+    }
+
+
     fun padMove(
         x: Float,
         y: Float,
@@ -105,6 +113,13 @@ class MatchScreen(
     private val dp = assets.dp
 
     val pilot = Pilot(seat, runner::submit)
+    private val partner = if (shared) Pilot(SimConfig.JOINER_SEAT, runner::submit) else null
+    private val partnerPickup = PickupAssist()
+
+    fun partnerMove(x: Float, y: Float) {
+        if (paused || sim.finished) return
+        partner?.steer(x, y, if (sensitive) .72f else 1f, false, deadZone = 0f)
+    }
 
     private var width = 1f
     private var height = 1f
@@ -128,7 +143,10 @@ class MatchScreen(
     /** Stops the simulation clock; the world stays drawn. */
     var paused: Boolean = false
         set(value) {
-            if (value && !field) touch.reset()
+            if (value && !field) {
+                touch.reset()
+                partner?.releaseStick()
+            }
             field = value
         }
 
@@ -164,14 +182,18 @@ class MatchScreen(
         runner.beforeTick = {
             if (!preview && pilot.enabled) collect(it)
             pilot.update(it)
+            partner?.let { second ->
+                collect(it, SimConfig.JOINER_SEAT, partnerPickup)
+                second.update(it)
+            }
         }
         runner.onTick = ::tick
     }
 
     override fun show() {
-        Gdx.input.inputProcessor = plan ?: touch
+        Gdx.input.inputProcessor = if (watching) null else plan ?: touch
         resize(Gdx.graphics.width, Gdx.graphics.height)
-        camera.follow(runner.shipX(seat), runner.shipY(seat), 1f)
+        if (!fixed) camera.follow(runner.shipX(seat), runner.shipY(seat), 1f)
     }
 
     override fun pause() {
@@ -200,6 +222,7 @@ class MatchScreen(
         this.width = width.toFloat()
         this.height = height.toFloat()
         camera.resize(this.width, this.height, insets.top, insets.bottom, insets.left)
+        if (fixed) camera.zoomBy(0f)
         projection.setToOrtho2D(0f, 0f, this.width, this.height)
     }
 
@@ -211,7 +234,7 @@ class MatchScreen(
         }
         if (overlay.selected != 0 && (sim.finished || sim.structure(overlay.selected) == null)) overlay.selected = 0
         if (sim.finished) overlay.buildType = -1
-        if (!preview) followShip(delta)
+        if (!preview && !fixed) followShip(delta)
         overlay.orders = pilot.orders
         aimGhost()
 
@@ -220,7 +243,7 @@ class MatchScreen(
         batch.projectionMatrix = projection
         batch.begin()
         val scale = minOf(MINI_DP * dp / sim.map.width, MINI_DP * dp * 0.62f / sim.map.height)
-        if (!preview) {
+        if (!preview && !fixed) {
             // The documents are views above this one, so any under the small map have to be left out.
             world.stage?.keepClear(
                 width - 14f * dp - sim.map.width * scale,
@@ -230,10 +253,23 @@ class MatchScreen(
         world.draw(runner, camera, effects, overlay, delta, particles)
         plan?.draw(assets)
         drawMarks(delta)
-        if (!preview) {
+        if (!preview && !fixed) {
             world.miniMap(width - 8f * dp, height - insets.top - 6f * dp, scale, camera)
-            touch.draw()
         }
+        if (shared) {
+            for (index in 0..1) {
+                if (!sim.ships[index].alive) continue
+                val x = camera.screenX(runner.shipX(index))
+                val y = height - camera.screenY(runner.shipY(index))
+                assets.tint(if (index == 0) 0x56E9FF else 0xFFC35D, .9f)
+                val ring = camera.pixelsPerTile * .82f
+                assets.circle(x, y, ring, 1.3f * dp)
+                for (bar in 0..index) {
+                    assets.rect(x + (bar - index * .5f) * 4 * dp - dp, y + ring + dp, 2 * dp, 4 * dp)
+                }
+            }
+        }
+        if (!preview && !watching) touch.draw()
         batch.setColor(1f, 1f, 1f, 1f)
         batch.end()
         if (!preview && !paused && !sim.finished) logFrameRate(delta)
@@ -431,7 +467,7 @@ class MatchScreen(
 
                 LOOK -> {
                     looking = true
-                    camera.pan(dx, dy)
+                    if (!fixed) camera.pan(dx, dy)
                 }
 
                 PAINT -> {
@@ -441,7 +477,7 @@ class MatchScreen(
 
                 PINCH -> {
                     val now = spread()
-                    if (pinch > 0f && now > 0f) camera.zoomBy(now / pinch)
+                    if (pinch > 0f && now > 0f) padZoom(now / pinch)
                     pinch = now
                 }
             }
@@ -628,7 +664,7 @@ class MatchScreen(
 
     private val pickup = PickupAssist()
 
-    private fun collect(state: Simulation) {
+    private fun collect(state: Simulation, seat: Int = this.seat, pickup: PickupAssist = this.pickup) {
         val ship = state.ships[seat]
         if (!pickup.ready(state.tick, ship.alive, ship.cargo) || state.oreInReach(ship) == null) return
         pickup.sent(

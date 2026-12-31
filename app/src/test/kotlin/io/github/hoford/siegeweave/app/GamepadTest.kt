@@ -6,6 +6,39 @@ import kotlin.test.assertEquals
 
 class GamepadTest {
     @Test
+    fun `power selection waits for neutral and advances once per flick`() {
+        val flick = PowerFlick()
+        assertEquals(0, flick.read(1f))
+        assertEquals(0, flick.read(0f))
+        assertEquals(0, flick.read(.5f))
+        assertEquals(1, flick.read(.9f))
+        assertEquals(0, flick.read(1f))
+        assertEquals(0, flick.read(.1f))
+        assertEquals(-1, flick.read(-1f))
+    }
+
+    @Test
+    fun `either stick navigates menus while flight keeps steering separate`() {
+        val left = stick(1f, 0f)
+        val right = stick(0f, -1f)
+        val idle = stick(0.01f, 0.02f)
+        assertEquals(left, menuPointer(left, idle, flying = false))
+        assertEquals(right, menuPointer(idle, right, flying = false))
+        assertEquals(right, menuPointer(left, right, flying = false))
+        assertEquals(idle, menuPointer(left, idle, flying = true))
+        assertEquals(right, menuPointer(left, right, flying = true))
+    }
+
+    @Test
+    fun `connection lists scroll only when pushing out at the edge`() {
+        assertEquals(-6, edgeScroll(5f, 400, 24, -6f))
+        assertEquals(6, edgeScroll(390f, 400, 24, 6f))
+        assertEquals(0, edgeScroll(200f, 400, 24, 6f))
+        assertEquals(0, edgeScroll(5f, 400, 24, 6f))
+        assertEquals(0, edgeScroll(390f, 400, 24, -6f))
+    }
+
+    @Test
     fun `neutral and drift stop movement`() {
         assertEquals(0f to 0f, stick(0f, 0f))
         assertEquals(0f to 0f, stick(0.12f, -0.12f))

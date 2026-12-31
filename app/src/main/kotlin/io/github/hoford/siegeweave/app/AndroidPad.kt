@@ -22,11 +22,54 @@ internal fun stick(
     return x * scale to y * scale
 }
 
+internal fun menuPointer(
+    left: Pair<Float, Float>,
+    right: Pair<Float, Float>,
+    flying: Boolean,
+): Pair<Float, Float> = if (flying || right.first != 0f || right.second != 0f) right else left
+
+internal fun edgeScroll(
+    y: Float,
+    height: Int,
+    edge: Int,
+    movement: Float,
+): Int =
+    if ((movement < 0 && y < edge) || (movement > 0 && y > height - edge)) {
+        movement.toInt()
+    } else {
+        0
+    }
+
+/** One step per deliberate flick, even when a stick sends repeated samples. */
+internal class PowerFlick {
+    private var armed = false
+
+    fun read(x: Float): Int {
+        if (kotlin.math.abs(x) < .25f) armed = true
+        if (!armed || kotlin.math.abs(x) < .6f) return 0
+        armed = false
+        return if (x > 0f) 1 else -1
+    }
+}
+
 internal class AndroidPad(
     private val activity: Activity,
     private val ui: GameUi,
 ) : InputManager.InputDeviceListener {
-    private val root = activity.window.decorView
+    private var window = activity.window
+    private val root get() = window.decorView
+    private var held = KeyEvent.KEYCODE_UNKNOWN
+    private var heldDevice = -1
+    private var downTime = 0L
+
+    private fun targetWindow() {
+        val target = ui.connections.padWindow ?: activity.window
+        if (window === target) return
+        reset()
+        window = target
+        x = -1f
+    }
+
     private val devices = activity.getSystemService(InputManager::class.java)
     private val radius = (10 * root.resources.displayMetrics.density).toInt()
     private val cursor =
@@ -41,6 +84,7 @@ internal class AndroidPad(
     private var dx = 0f
     private var dy = 0f
     private var steering = false
+    private var zooming = false
     private var last = 0L
     private val hide = Runnable { root.overlay.remove(cursor) }
 
@@ -48,6 +92,52 @@ internal class AndroidPad(
     private val upgrade = BuildTrigger()
     private val axes = PadAxes()
     private var right = ZERO
+    private val flick = PowerFlick()
+    private val otherBuild = BuildTrigger()
+    private val otherFlick = PowerFlick()
+    private val otherUpgrade = BuildTrigger()
+    private val otherAxes = PadAxes()
+    private var partnerId = -1
+    private var primaryId = -1
+
+    private fun partner(id: Int) = ui.sharedFlight && id == partnerId && id >= 0
+
+    private fun steerPartner() {
+        val (x, y) = stick(otherAxes.x, otherAxes.y)
+        ui.secondMove(x, ui.controls.flightY(y))
+    }
+
+    private fun partnerButton(event: KeyEvent, direction: Int): Boolean {
+        val code = event.keyCode
+        val pressed = event.action == KeyEvent.ACTION_DOWN
+        if (event.repeatCount != 0) return true
+        when {
+            direction != 0 -> {
+                otherAxes.direction(direction, pressed)
+                steerPartner()
+            }
+            code == KeyEvent.KEYCODE_BUTTON_L2 -> if (otherUpgrade.key(pressed)) ui.secondAction("upgrade")
+            code == KeyEvent.KEYCODE_BUTTON_R2 -> if (otherBuild.key(pressed)) ui.secondAction("build")
+            pressed -> when (code) {
+                KeyEvent.KEYCODE_BUTTON_L1 -> ui.secondAction("previous")
+                KeyEvent.KEYCODE_BUTTON_R1 -> ui.secondAction("next")
+                KeyEvent.KEYCODE_BUTTON_THUMBL -> ui.secondAction("power")
+                KeyEvent.KEYCODE_BUTTON_THUMBR -> ui.secondAction("activate")
+                else -> {
+                    val raw = buttons.indexOf(code)
+                    if (raw < 0) return false
+                    when (ui.controls.actions[ui.controls.printedButton(raw)]) {
+                        PadAction.SELECT -> ui.secondAction("select")
+                        PadAction.BACK -> ui.secondAction("cancel")
+                        PadAction.PAUSE -> ui.controllerPause()
+                        PadAction.INTERACT -> ui.secondAction("interact")
+                        PadAction.ARMY -> ui.secondAction("army")
+                    }
+                }
+            }
+        }
+        return true
+    }
 
     fun listen() {
         devices.registerInputDeviceListener(this, null)
@@ -55,50 +145,94 @@ internal class AndroidPad(
     }
 
     private fun scan() {
-        ui.padConnection(
-            devices.inputDeviceIds.any { id ->
-                val d = devices.getInputDevice(id)
-                d != null && !d.isVirtual &&
-                    (d.supportsSource(InputDevice.SOURCE_GAMEPAD) || d.supportsSource(InputDevice.SOURCE_JOYSTICK))
-            },
-        )
+        val pads = devices.inputDeviceIds.filter { id ->
+            val d = devices.getInputDevice(id)
+            d != null && !d.isVirtual &&
+                (d.supportsSource(InputDevice.SOURCE_GAMEPAD) || d.supportsSource(InputDevice.SOURCE_JOYSTICK))
+        }
+        val connected = pads.isNotEmpty()
+        if (partnerId !in pads) partnerId = -1
+        if (primaryId !in pads) primaryId = -1
+        if (!ui.sharedFlight) {
+            primaryId = if (pads.size >= 2) pads.first() else -1
+            partnerId = pads.firstOrNull { it != primaryId } ?: -1
+        } else {
+            if (partnerId < 0) partnerId = pads.firstOrNull { it != primaryId } ?: -1
+            if (primaryId < 0) primaryId = pads.firstOrNull { it != partnerId } ?: -1
+        }
+        ui.padConnection(connected)
+        if (connected && ui.onTitle && x < 0) {
+            activity.window.decorView.post {
+                if (activity.hasWindowFocus() && ui.onTitle && x < 0) {
+                    targetWindow()
+                    show()
+                }
+            }
+        }
     }
 
     private fun show() {
         if (x < 0) {
-            x = root.width / 2f
-            y = root.height / 2f
+            val play = window === activity.window && ui.onTitle
+            x = root.width * (if (play) .14f else .5f)
+            y = root.height * (if (play) .48f else .5f)
         }
+        x = x.coerceIn(0f, (root.width - 1).coerceAtLeast(0).toFloat())
+        y = y.coerceIn(0f, (root.height - 1).coerceAtLeast(0).toFloat())
         val cx = x.toInt()
         val cy = y.toInt()
         cursor.setBounds(cx - radius, cy - radius, cx + radius, cy + radius)
         root.overlay.add(cursor)
         root.removeCallbacks(hide)
-        root.postDelayed(hide, 3500)
+        root.postDelayed(hide, if (ui.flying) 3500 else 12000)
     }
 
     private val move =
         object : Runnable {
             override fun run() {
                 val now = SystemClock.uptimeMillis()
-                val distance = root.height * (now - last).coerceAtMost(50) / 900f
+                val elapsed = (now - last).coerceAtMost(50)
+                val distance = root.height * elapsed / 900f
                 last = now
+                if (zooming && ui.flying) {
+                    ui.zoom(1f - dy * elapsed / 650f)
+                    root.postOnAnimation(this)
+                    return
+                }
                 x = (x + dx * distance).coerceIn(0f, root.width - 1f)
                 y = (y + dy * distance).coerceIn(0f, root.height - 1f)
+                if (window !== activity.window) {
+                    ui.connections.scrollBy(edgeScroll(y, root.height, radius * 2, distance * dy))
+                }
                 show()
-                root.postOnAnimation(this)
+                if (held != KeyEvent.KEYCODE_UNKNOWN) touch(MotionEvent.ACTION_MOVE)
+                if (last != 0L) root.postOnAnimation(this)
             }
         }
 
-    private fun click() {
-        show()
-        val time = SystemClock.uptimeMillis()
-        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
-            val event = MotionEvent.obtain(time, time, action, x, y, 0)
-            event.source = InputDevice.SOURCE_TOUCHSCREEN
-            activity.dispatchTouchEvent(event)
+    private fun touch(action: Int) {
+        val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0)
+        event.source = InputDevice.SOURCE_TOUCHSCREEN
+        try {
+            window.superDispatchTouchEvent(event)
+        } finally {
             event.recycle()
         }
+    }
+
+    private fun select(code: Int) {
+        if (held != KeyEvent.KEYCODE_UNKNOWN) return
+        show()
+        held = code
+        heldDevice = deviceId
+        downTime = SystemClock.uptimeMillis()
+        touch(MotionEvent.ACTION_DOWN)
+    }
+
+    private fun release(action: Int) {
+        if (held == KeyEvent.KEYCODE_UNKNOWN) return
+        held = KeyEvent.KEYCODE_UNKNOWN
+        touch(action)
     }
 
     fun motion(event: MotionEvent): Boolean {
@@ -107,6 +241,25 @@ internal class AndroidPad(
         ) {
             return false
         }
+        if (ui.watchingMatch) return true
+        if (partner(event.deviceId)) {
+            otherAxes.motion(event.x, event.y, event.getAxisValue(MotionEvent.AXIS_HAT_X), event.getAxisValue(MotionEvent.AXIS_HAT_Y))
+            steerPartner()
+            val primary = event.getAxisValue(MotionEvent.AXIS_Z)
+            val horizontal = if (primary != 0f) primary else event.getAxisValue(MotionEvent.AXIS_RX)
+            when (otherFlick.read(horizontal)) {
+                -1 -> ui.secondAction("flickLeft")
+                1 -> ui.secondAction("flickRight")
+            }
+            if (otherBuild.motion(maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS)))) {
+                ui.secondAction("build")
+            }
+            if (otherUpgrade.motion(maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE)))) {
+                ui.secondAction("upgrade")
+            }
+            return true
+        }
+        targetWindow()
         deviceId = event.deviceId
         axes.motion(
             event.x,
@@ -139,12 +292,9 @@ internal class AndroidPad(
         } else {
             stopShip()
         }
-        val pointer =
-            when {
-                right != ZERO -> right
-                !flight -> left
-                else -> ZERO
-            }
+        val step = flick.read(right.first)
+        if (ui.choosingPower && step != 0) ui.cyclePower(step)
+        val pointer = if (ui.choosingPower) ZERO else menuPointer(left, right, flight)
         dx = pointer.first
         dy = ui.controls.cursorY(pointer.second)
         if (pointer == ZERO) {
@@ -158,7 +308,37 @@ internal class AndroidPad(
     }
 
     fun key(event: KeyEvent): Boolean {
+        targetWindow()
         val code = event.keyCode
+        if (held != KeyEvent.KEYCODE_UNKNOWN && code == held && event.deviceId == heldDevice) {
+            if (event.action == KeyEvent.ACTION_UP) {
+                release(if (event.isCanceled) MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP)
+                if (!ui.flying) {
+                    stopShip()
+                } else {
+                    root.removeCallbacks(hide)
+                    root.postDelayed(hide, 3500)
+                }
+            }
+            return true
+        }
+        val down = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
+        if (ui.watchingMatch && (event.isFromSource(InputDevice.SOURCE_DPAD) || event.isFromSource(InputDevice.SOURCE_GAMEPAD) ||
+                event.isFromSource(InputDevice.SOURCE_JOYSTICK))
+        ) {
+            val raw = buttons.indexOf(code)
+            if (down && (code == KeyEvent.KEYCODE_BUTTON_THUMBL ||
+                    (raw >= 0 && ui.controls.actions[ui.controls.printedButton(raw)] == PadAction.BACK))
+            ) ui.padBack()
+            return true
+        }
+        if (code == KeyEvent.KEYCODE_DPAD_CENTER) {
+            if (down) {
+                deviceId = event.deviceId
+                select(code)
+            }
+            return true
+        }
         val direction =
             when (code) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> PadAxes.LEFT
@@ -167,6 +347,7 @@ internal class AndroidPad(
                 KeyEvent.KEYCODE_DPAD_DOWN -> PadAxes.DOWN
                 else -> 0
             }
+        if (partner(event.deviceId)) return partnerButton(event, direction)
         if (direction != 0) {
             if (event.repeatCount == 0) {
                 deviceId = event.deviceId
@@ -180,6 +361,29 @@ internal class AndroidPad(
         ) {
             return false
         }
+        if (code == KeyEvent.KEYCODE_BUTTON_SELECT && (ui.flying || zooming)) {
+            deviceId = event.deviceId
+            zooming = event.action == KeyEvent.ACTION_DOWN
+            return true
+        }
+        if (code == KeyEvent.KEYCODE_BUTTON_THUMBL || code == KeyEvent.KEYCODE_BUTTON_THUMBR) {
+            if (down) {
+                deviceId = event.deviceId
+                val left = code == KeyEvent.KEYCODE_BUTTON_THUMBL
+                when {
+                    ui.flying -> {
+                        ui.powerKey(left)
+                        if (ui.choosingPower) {
+                            route()
+                            hide.run()
+                        }
+                    }
+                    left -> ui.padBack()
+                    else -> select(code)
+                }
+            }
+            return true
+        }
         if (code == KeyEvent.KEYCODE_BUTTON_L2) {
             deviceId = event.deviceId
             if (upgrade.key(event.action == KeyEvent.ACTION_DOWN)) ui.controllerAction("upgradeHere")
@@ -192,7 +396,9 @@ internal class AndroidPad(
         }
         if (code == KeyEvent.KEYCODE_BUTTON_L1 || code == KeyEvent.KEYCODE_BUTTON_R1) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                ui.controllerAction(if (code == KeyEvent.KEYCODE_BUTTON_L1) "previous" else "next")
+                val previous = code == KeyEvent.KEYCODE_BUTTON_L1
+                if (ui.choosingPower) ui.cyclePower(if (previous) -1 else 1)
+                else ui.controllerAction(if (previous) "previous" else "next")
             }
             return true
         }
@@ -202,7 +408,7 @@ internal class AndroidPad(
         deviceId = event.deviceId
         if (ui.captureButton(button)) return true
         when (ui.controls.actions[ui.controls.printedButton(button)]) {
-            PadAction.SELECT -> click()
+            PadAction.SELECT -> if (ui.choosingPower) ui.powerKey(false) else select(code)
             PadAction.BACK -> ui.padBack()
             PadAction.PAUSE -> ui.controllerPause()
             PadAction.INTERACT -> ui.controllerAction("interact")
@@ -218,9 +424,15 @@ internal class AndroidPad(
     }
 
     fun reset() {
+        release(MotionEvent.ACTION_CANCEL)
         stopShip()
         root.removeCallbacks(move)
         root.removeCallbacks(hide)
+        zooming = false
+        if (ui.sharedFlight) ui.secondMove(0f, 0f)
+        otherAxes.clear()
+        otherBuild.reset()
+        otherUpgrade.reset()
         trigger.reset()
         upgrade.reset()
         axes.clear()
@@ -232,7 +444,7 @@ internal class AndroidPad(
     }
 
     override fun onInputDeviceRemoved(id: Int) {
-        if (deviceId == id) reset()
+        if (deviceId == id || partnerId == id) reset()
         scan()
     }
 

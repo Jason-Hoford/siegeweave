@@ -8,7 +8,7 @@
   "structures": ["barrier", "sentinel", "scatter", "lance", "drag_field", "interceptor", "fabricator", "refinery"],
   "units": ["skimmer", "bulwark", "breaker", "wisp", "disruptor", "aegis"],
   "ore": {"every": 7, "cap": 7},
-  "rival": {"name": "Foundry", "economy": 1.1, "defense": 1.1, "attack": 1.2, "income": 0.7, "coopIncome": 0.87},
+  "rival": {"name": "Foundry", "economy": 1.1, "defense": 1.1, "attack": 1.2, "income": 0.534, "coopIncome": 0.607, "trioIncome": 0.714},
   "startingFlux": 420,
   "start": [
     {"type": "refinery", "team": "rival", "x": 38, "y": 5},

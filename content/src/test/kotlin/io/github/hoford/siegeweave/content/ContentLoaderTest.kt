@@ -33,6 +33,18 @@ class ContentLoaderTest {
     }
 
     @Test
+    fun campaignsWithoutTrioOverridesUseTwoPlayerBudgets() {
+        val legacy =
+            ContentSource { path ->
+                PackagedContent.read(path)?.replace(Regex(""",\s*"trioIncome":\s*[0-9.]+"""), "")
+            }
+        val content = ContentLoader.load(legacy)
+        for (skill in content.difficulties) assertEquals(skill.coopIncomeMilli, skill.trioIncomeMilli)
+        for (mission in content.missions) assertEquals(mission.rival.coopIncome, mission.rival.trioIncome)
+        assertNotEquals(ContentLoader.load().hash, content.hash)
+    }
+
+    @Test
     fun lavaShortensTheOpeningRouteForBothTeams() {
         val content = ContentLoader.load()
         val crossings = content.missions.filter { it.map.lava.isNotEmpty() }

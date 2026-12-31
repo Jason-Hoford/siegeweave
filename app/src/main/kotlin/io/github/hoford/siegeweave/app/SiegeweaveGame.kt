@@ -20,14 +20,17 @@ import io.github.hoford.siegeweave.render.RenderAssets
 import io.github.hoford.siegeweave.render.SeatBot
 import io.github.hoford.siegeweave.render.SoundBoard
 import io.github.hoford.siegeweave.render.SpriteSheet
+import io.github.hoford.siegeweave.sim.Activate
 import io.github.hoford.siegeweave.sim.ArmyLaunched
 import io.github.hoford.siegeweave.sim.CommandFeed
 import io.github.hoford.siegeweave.sim.CommandRejected
 import io.github.hoford.siegeweave.sim.CoresOverloaded
 import io.github.hoford.siegeweave.sim.MatchSetup
+import io.github.hoford.siegeweave.sim.MatchTrace
 import io.github.hoford.siegeweave.sim.OreLanded
 import io.github.hoford.siegeweave.sim.OreSurge
 import io.github.hoford.siegeweave.sim.OreTethered
+import io.github.hoford.siegeweave.sim.PowerUsed
 import io.github.hoford.siegeweave.sim.RivalProfile
 import io.github.hoford.siegeweave.sim.SimConfig
 import io.github.hoford.siegeweave.sim.Simulation
@@ -37,6 +40,10 @@ import io.github.hoford.siegeweave.uirc.MatchAction
 import io.github.hoford.siegeweave.uirc.MatchActions
 import io.github.hoford.siegeweave.uirc.MatchUiInput
 import io.github.hoford.siegeweave.uirc.MatchVariables
+import io.github.hoford.siegeweave.net.SpectatorFeed
+import io.github.hoford.siegeweave.net.SpectatorHost
+import java.io.File
+import java.util.UUID
 
 /** What to open on launch. The defaults give the title; the rest is for demos and performance runs. */
 data class LaunchOptions(
@@ -63,6 +70,7 @@ data class MatchRequest(
     val difficulty: String,
     val autoplay: Boolean = false,
     val speed: Int = 1,
+    val shared: Boolean = false,
 )
 
 /** One change of what the in-match documents show. Made on the render thread, read on the UI thread. */
@@ -139,9 +147,12 @@ class SiegeweaveGame(
     private val previewInsets: Insets,
     private val sprites: SpriteSheet,
     private val sink: MatchFrameSink,
-    private val identity: LocalIdentity,
+    val identity: LocalIdentity,
     private val stage: CharacterStage,
+    private val records: File?,
 ) : Game() {
+    private var recorder: MatchRecorder? = null
+
     private class Match(
         val request: MatchRequest,
         val runner: MatchRunner,
@@ -220,7 +231,7 @@ class SiegeweaveGame(
 
     fun startMatch(request: MatchRequest) {
         if (coop != null) return
-        val sim = simulation(request.mission, request.difficulty, System.nanoTime(), players = 1)
+        val sim = simulation(request.mission, request.difficulty, System.nanoTime(), players = if (request.shared) 2 else 1)
         open(request, sim, SimConfig.HOST_SEAT, LocalSession(), coop = false)
     }
 
@@ -243,8 +254,24 @@ class SiegeweaveGame(
             bots += Commander(SimConfig.RIVAL_SEAT, sim.setup.difficulty, sim.mission.rival).let { SeatBot(it::decide) }
         }
         val runner = MatchRunner(sim, bots, feed)
+        // The host sees the complete ordered input stream, including both guests and the rival.
+        if (seat == SimConfig.HOST_SEAT && records != null) {
+            val trace = MatchTrace(sim, identity.appVersion, content.hash, request.autoplay)
+            val file = File(records, "match-${System.currentTimeMillis()}-${UUID.randomUUID()}.sw.gz")
+            val recording = MatchRecorder(sim, trace, file) { Gdx.app.error(TAG, "Match recording failed", it) }
+            recorder = recording
+        }
+        if (seat == SimConfig.HOST_SEAT) {
+            runner.recordTick = { commands ->
+                recorder?.record(commands)
+                broadcast?.publish(sim.tick - 1, commands)
+            }
+        }
         runner.speed = if (coop) 1 else request.speed.coerceIn(1, MAX_SPEED)
-        val screen = MatchScreen(assets, runner, seat, matchInsets)
+        val bounds = if (request.shared) {
+            Insets(top = matchInsets.top + 29 * assets.dp, bottom = matchInsets.bottom)
+        } else matchInsets
+        val screen = MatchScreen(assets, runner, seat, bounds, shared = request.shared)
         // Two hands on one stick would only fight.
         screen.pilot.enabled = !request.autoplay
         screen.characters = stage
@@ -260,6 +287,7 @@ class SiegeweaveGame(
             sounds.tick(s, seat)
             announce(started, s)
         }
+        if (request.shared) second = SecondPilot(runner)
         match = started
         show(screen)
     }
@@ -274,7 +302,22 @@ class SiegeweaveGame(
         for (e in sim.events) {
             when (e) {
                 is CommandRejected -> {
-                    if (e.command.player == m.seat) screen.hint = e.reason.name.lowercase()
+                    if (e.command.player == m.seat) {
+                        val activation = e.command as? Activate
+                        screen.hint =
+                            when {
+                                activation == null -> e.reason.name.lowercase()
+                                sim.recharge(m.seat) > 0 -> "charging"
+                                sim.remaining(team, activation.power) > 0 -> "already_active"
+                                !sim.ships[m.seat].alive -> "ship_down"
+                                else -> "need_${activation.power.name.lowercase()}"
+                            }
+                    }
+                }
+
+                is PowerUsed -> {
+                    val who = if (SimConfig.teamOf(e.seat) == team) "ally" else "rival"
+                    screen.hint = "${who}_${e.power.name.lowercase()}"
                 }
 
                 is ArmyLaunched -> {
@@ -315,6 +358,10 @@ class SiegeweaveGame(
     ) {
         if (x != 0f || y != 0f) match?.input?.padActive = true
         match?.screen?.padMove(x, y)
+    }
+
+    fun padZoom(factor: Float) {
+        match?.screen?.padZoom(factor)
     }
 
     fun padAction(action: String) {
@@ -524,10 +571,70 @@ class SiegeweaveGame(
         match?.screen?.particles = particles
     }
 
+    var broadcast: SpectatorHost? = null
+    private var second: SecondPilot? = null
+    private var live: SpectatorFeed? = null
+    private var playback: MatchRunner? = null
+    private var updateDisplay: ((String) -> Unit)? = null
+    private var lastDisplay = ""
+
+    fun partnerMove(x: Float, y: Float) = match?.screen?.partnerMove(x, y)
+
+    fun partnerAction(action: String) {
+        if (match?.screen?.paused == false) second?.action(action)
+    }
+
+    fun display(callback: (String) -> Unit) {
+        lastDisplay = ""
+        updateDisplay = callback
+    }
+
+    fun watch(feed: SpectatorFeed, info: Message.Start, snapshot: Message.Snapshot) {
+        val sim = simulation(info.mission, info.difficulty, info.seed, snapshot.epoch)
+        sim.load(snapshot.state)
+        require(sim.tick == snapshot.tick)
+        val runner = MatchRunner(sim, emptyList(), feed)
+        val field = MatchScreen(assets, runner, SimConfig.HOST_SEAT, Insets(top = matchInsets.top), watching = true)
+        field.pilot.enabled = false
+        field.characters = stage
+        field.onTick = { sounds.tick(it, SimConfig.HOST_SEAT) }
+        live = feed
+        playback = runner
+        show(field)
+    }
+
+    private fun displayStatus() {
+        val report = updateDisplay ?: return
+        val runner = playback
+        val status = if (runner != null) {
+            val sim = runner.sim
+            val clock = sim.tick / SimConfig.TICK_HZ
+            val state = when {
+                sim.finished -> sim.outcome.name.replace('_', ' ')
+                live?.disconnected == true -> "DISCONNECTED"
+                runner.stalledSeconds > 1f -> "WAITING"
+                else -> "LIVE"
+            }
+            fun hp(team: Int) = (sim.coreHp(team) + 999) / 1000
+            "$state    •    ${sim.mission.name}    •    ${clock / 60}:${(clock % 60).toString().padStart(2, '0')}    •    Allies ${hp(0)}    /    Rival ${hp(1)}"
+        } else second?.status() ?: return
+        if (status != lastDisplay) {
+            lastDisplay = status
+            report(status)
+        }
+    }
+
     override fun render() {
         // The link first, so input that has arrived is in before the simulation steps.
         serviceCoop(Gdx.graphics.deltaTime)
+        match?.let { broadcast?.admit(it.runner.sim) }
+        playback?.speed = when (live?.queued ?: 0) {
+            in 0..3 -> 1
+            in 4..12 -> 2
+            else -> 8
+        }
         super.render()
+        displayStatus()
         match?.let { pushFrame(it, Gdx.graphics.deltaTime) }
     }
 
@@ -824,7 +931,21 @@ class SiegeweaveGame(
             MatchSetup(content.catalog, content.mission(mission), content.difficulty(difficulty), seed, players),
         )
 
+    override fun pause() {
+        recorder?.checkpoint()
+        super.pause()
+    }
+
     private fun endMatch() {
+        broadcast?.close()
+        broadcast = null
+        live?.close()
+        live = null
+        playback = null
+        second = null
+        updateDisplay = null
+        recorder?.checkpoint()
+        recorder = null
         match = null
     }
 
@@ -836,6 +957,7 @@ class SiegeweaveGame(
     }
 
     override fun dispose() {
+        endMatch()
         screen?.dispose()
         assets.dispose()
         sounds.dispose()

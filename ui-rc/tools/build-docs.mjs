@@ -404,7 +404,7 @@ function strategyGuides() {
   const general = [
     ["PLAN", "Start strong", "refinery", [
       ["Opening budget", "With an empty base, buy a Refinery (80), a Fabricator (150) and a Sentinel (50). That leaves 20 Flux. Tow landed ore home for 60, or 120 for rich ore."],
-      ["Solo rhythm", "Mark the last bend and a short ore route. Deliver a load, check the approach, build or upgrade, then check Army. Heal near your core."],
+      ["Pilot powers", "Tap Powers beside Army. Each pilot gets one charge every 90s. L3 opens. Flick the right stick to choose. R3 fires. Use Gravity on incoming waves or Shield under fire."],
       ["Two pilots", "Share one wallet and reserve. Agree who launches. One pilot builds and deploys while the other mines and watches rival production. Call out purchases."],
     ]],
     ["DEFEND", "Hold the lane", "sentinel", [
@@ -414,7 +414,7 @@ function strategyGuides() {
     ]],
     ["ATTACK", "Send a wave", "bulwark", [
       ["Watch the first push", "Try 25% to test a lane. Save 50% or all for an opening. Bulwarks absorb fire. Skimmers can overtake them. Add Breakers for walls or Wisps for an open sky."],
-      ["Keep producing", "Disruptors jam guns. Aegis shields nearby troops, but shields do not stack. Finish a unit before switching type or lose progress. Launch before reserve hits 300."],
+      ["Time your powers", "Overdrive speeds a push or cancels Gravity. EMP jams up to three guns within three tiles of your troops. Pair it with a teammate’s Shield as the guns wake up."],
       ["Beat the clock", "Every three minutes, ore pays more and factories speed up. Both cores lose health after 15 minutes. If you are behind, press the attack."],
     ]],
   ];
@@ -653,6 +653,20 @@ function thumbButton(name, label, icon, color, extra) {
 
 /** Short messages shown above the bottom bar. The host picks one by name; most are refusals by the simulation. */
 const HINTS = {
+  ally_overdrive: "Overdrive   /   Your troops move 30% faster for 8s",
+  ally_shield: "Shield   /   Your troops take 30% less turret damage for 7s",
+  ally_gravity: "Gravity   /   Rival troops slow by 30% for 6s",
+  ally_emp: "EMP   /   Up to three rival guns jammed for 3s",
+  rival_overdrive: "Rival Overdrive   /   Use Gravity to cancel the speed boost",
+  rival_shield: "Rival Shield   /   Incoming troops resist fire for 7s",
+  rival_gravity: "Rival Gravity   /   Overdrive cancels the slowdown",
+  rival_emp: "Rival EMP   /   Up to three of your guns are jammed for 3s",
+  charging: "Power recharging. Check the countdown beside Army.",
+  already_active: "A teammate already activated that power.",
+  need_emp: "EMP needs an active enemy gun within 3 tiles of your troops.",
+  need_gravity: "Wait for a rival wave before using Gravity.",
+  need_overdrive: "Deploy troops before using Overdrive.",
+  need_shield: "Deploy troops before using Shield.",
   ship_down: "Your ship is being rebuilt",
   not_available: "Not available in this mission",
   bad_tile: "You cannot build there",
@@ -738,7 +752,8 @@ function title() {
     picture("logo", 304, 91),
     row([rule(54, 1, C.soft), gap(10), bold("F O R G E", 11, C.amber), gap(10), rule(54, 1, C.soft)]),
     vgap(20),
-    button("PLAY SOLO", "play", { glyph: "play", width: 278, height: 50, size: 16, color: C.accent }),
+    row([button("PLAY SOLO", "play", { glyph: "play", width: 150, height: 50, size: 14, color: C.accent }),
+      gap(8), button("2 ON DEVICE", "shared", {width:120,height:50,size:12,color:"#FF146456"})]),
     vgap(8),
     row([
       button("HOST GAME", "host", { glyph: "host", width: 135, height: 42, size: 12 }),
@@ -746,10 +761,11 @@ function title() {
       button("JOIN GAME", "join", { glyph: "join", width: 135, height: 42, size: 12 }),
     ]),
     vgap(7),
-    text("Wi-Fi 2–3 players  /  Bluetooth 2", 11, C.soft),
+    text("Wi-Fi 2–3  /  Bluetooth 2  /  Join to watch", 11, C.soft),
     vgap(10),
     row([button("FIELD GUIDE", "guide", { value: "units", width: 135, height: 36, size: 12 }), gap(8),
       button("SETTINGS", "settings", { glyph: "settings", width: 135, height: 36, size: 12, color: "#B518304B" })]),
+    vgap(8), bold("Either stick moves    R3 Select    L3 Back", 11, C.cyan),
   ], {
     horizontalAlignment: "center",
     verticalAlignment: "center",
@@ -1026,19 +1042,23 @@ function netStats() {
 
 function pause() {
   const d = new Doc("pause", 800, 360);
-  const option = (label, action, opts={}) => button(label, action, {width:232,height:37,...opts});
+  const option = (label, action, opts={}) => button(label, action, {width:232,height:32,...opts});
   add(d,fullScreen([
     bold("PAUSED",24),vgap(12),option("RESUME","resume",{color:C.accent}),vgap(5),
-    showTall(d.v("leader",1),232,42,column([option("RESTART","retry"),vgap(5)])),
+    showTall(d.v("leader",1),232,37,column([option("RESTART","retry"),vgap(5)])),
     option("FIELD GUIDE","guide",{value:"units"}),vgap(5),
     option("STRATEGY","guide",{value:"current"}),vgap(5),
-    option("SETTINGS","settings"),vgap(5),option("QUIT","quit",{color:C.danger}),
+    option("SETTINGS","settings"),vgap(5),
+    showTall(d.v("leader",1),232,36,column([option("","spectators",{height:31,describe:"Toggle spectator access",sub:row([
+      showWide(d.v("sharing"),220,22,bold("STOP SHARING",12,C.amber)),
+      showWide("(1 - "+d.v("sharing")+")",220,22,bold("ALLOW WI-FI SPECTATORS",12,C.cyan))])}),vgap(5)])),
+    option("QUIT","quit",{color:C.danger}),
   ],"#AD030D1A"));
 }
 
 const RESULTS = {
   won: ["RIVAL CORE DOWN", C.cyan],
-  lost: ["YOUR CORE IS GONE", C.red],
+  lost: ["DEFEAT   /   CORE LOST", C.red],
   draw: ["BOTH CORES LOST", C.amber],
 };
 
@@ -1078,7 +1098,7 @@ function results(id, [heading, color]) {
         : []),
       button("QUIT", "quit", { width: 120 }),
     ])),
-    showTall("(1 - " + d.v("finished") + ")",300,46,text("Tap to skip",14,C.soft)),
+    showTall("(1 - " + d.v("finished") + ")",300,46,text("Tap or press R3 to skip",14,C.soft)),
   ],{modifiers:["fillMaxSize",{padding:26}],verticalAlignment:"center"}));
 }
 
@@ -1127,13 +1147,15 @@ function controller() {
     row([bold("CONTROLLER",20),gap(16),
       showWide(active,310,22,bold("Press X or Square on your controller",13,C.amber)),
       showWide(d.v("mapping"),310,22,bold("Choose another row to swap",13,C.amber)),
-      showWide(d.v("normal"),310,22,text("Tap two rows to swap actions",13,C.soft)),
+      showWide(d.v("normal"),310,22,text("Select two rows to swap actions",13,C.soft)),
       stretch(),button("Reset defaults","reset_controller",{width:140,height:38,size:13}),gap(10),
       button("BACK","back",{width:100,height:38,color:C.accent})]),
     vgap(12),
     row([column([
         row([bold("LT   Upgrade",12,C.cyan),gap(25),bold("LB / RB   Cycle",12),gap(25),bold("RT   Build",12,C.amber)]),
         vgap(160),row([axis("Left stick   /   Fly","invert_flight"),gap(10),axis("Right stick   /   Aim","invert_cursor")]),
+        vgap(6), bold("Menus     R3 Select     L3 Back", 12, C.cyan),
+        bold("Powers    L3 Open / cycle     R3 Activate", 12, C.amber),
       ]),gap(50),column([
         row([bold("BUTTON CHECK",12,C.cyan),gap(18),
           showWide(d.v("idle"),173,18,text("Press a face button",12,C.soft)),
@@ -1179,8 +1201,39 @@ for (const m of missions) palette(m);
 for (const s of structures) structureCard(s);
 for (const m of missions) army(m);
 for (const [id, label] of Object.entries(ACTIONS)) thumbButton(id, label, `ic_${id}`, id === "build" ? C.accent : "#FF2A6B5C");
+{
+  const d = new Doc("powers", LAYOUT.actionWidth, LAYOUT.actionHeight);
+  add(d, button("L3   POWERS", "powers", {
+    width: LAYOUT.actionWidth, height: LAYOUT.actionHeight, size: 10, color: "#FF453D86",
+    sub: column([
+      showTall(d.v("powerReady"), 84, 18, bold("READY", 11, C.cyan), "center"),
+      showTall(d.v("charging"), 84, 18, row([num(d.v("chargeSeconds"), 14, C.amber), text(" s", 11)]), "center"),
+    ]),
+  }));
+  const menu = new Doc("power_menu", 424, LAYOUT.actionHeight);
+  const choices = [
+    ["OVERDRIVE", "+30% speed", "8s", "#FF146456"],
+    ["SHIELD", "30% less harm", "7s", "#FF215691"],
+    ["GRAVITY", "Slow foes 30%", "6s", "#FF58428F"],
+    ["EMP", "Jam up to 3 guns", "3s", "#FF87462B"],
+  ];
+  add(menu, row([
+    ...choices.flatMap(([id, effect, time, color]) => [
+      button(id, "power", { value: id, width: 94, height: 60, size: 11, color,
+        mark: menu.v("focus_" + id),
+        sub: column([text(effect, 10), bold(time, 11, C.cyan)], { horizontalAlignment: "center" }) }),
+      gap(2),
+    ]),
+    button("Close", "powers", {width: 40, height: 60, size: 10}),
+  ]));
+}
 thumbButton("army", "ARMY", "ic_launch", C.accent, (d) => num(d.v("reserve"), 14, C.cyan));
 for (const mode of ["normal","factory","deploy"]) orders(mode);
+{
+  const d = new Doc("pad_powers", LAYOUT.hintWidth, LAYOUT.hintHeight);
+  add(d, {box:{modifiers:["fillMaxSize",{background:C.bar}],horizontalAlignment:"center",verticalAlignment:"center",
+    children:[row([bold("L3 or right stick",12,C.cyan),text("   Choose     ",12),bold("R3",12,C.amber),text("   Activate",12)])]}});
+}
 for (const [id, message] of Object.entries(HINTS)) hint(id, message);
 title();
 planBar(true);

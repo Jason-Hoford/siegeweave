@@ -1,10 +1,22 @@
-# Forge 4.5 controller guide
+# Forge controller guide
+
+## Forge 5.4 joystick navigation
+
+Move either stick or the D-pad in menus. Click the right stick (R3) to select and the left stick (L3) to go back. These menu shortcuts stay available even after you swap the face buttons. A/Cross and B/Circle follow your saved assignments.
+
+In Host and Join, push against the top or bottom edge to scroll the list. Choose **Address keypad** for manual Wi-Fi entry with the controller. Android manages system permission and Bluetooth pairing prompts separately.
+
+During play, fly with the left stick and aim the cursor with the right. Hold the assigned Select button while moving the cursor to drag the map or draw a battle plan. Start a map drag away from the flight stick area with no structure selected. Hold View/Select and move the right stick vertically to zoom. Use Menu/Options to pause and return to menu controls.
+
+During flight, click L3 to open Powers. Flick the right stick sideways, use LB/RB or click L3 again to move the underline. Click R3 to activate or press Back to close. You can keep flying with the left stick. [Two pilots and spectators](SHARED-PLAY.md) use a fixed full-map camera. Controllers without stick buttons can use the touch menu.
+
+## Original Forge 4.5 controls
 
 This build adapts [hoford’s controller implementation](https://github.com/hoford/siegeweave/commit/0df95c7c2a6f985fafb2a1de9da12f2d7a7e47cb) to the Forge 4 campaign and controls.
 
 Pair a Bluetooth gamepad in Android Settings or connect a supported USB controller using a data cable and a USB host adapter. Host Game and Join Game connect two phones, not controllers.
 
-Move either stick on the title screen. A cyan ring should appear. Aim it at Play Solo and press A or Cross. In a mission, the left stick flies and the right stick controls the cursor. Aim at a building button and press A, then aim at a tile and press A again. Drag, pinch and long-press still use touch.
+Move either stick on the title screen. A cyan ring should appear. Aim it at Play Solo and press A or Cross. In a mission, the left stick flies and the right stick controls the cursor. Aim at a building button and press A, then aim at a tile and press A again. Touch gestures remain available.
 
 | Xbox | PlayStation | Default |
 |---|---|---|
@@ -36,4 +48,4 @@ Move either stick on the title screen. A cyan ring should appear. Aim it at Play
 
 ![Controller assignments and button check](forge/controller-45.png)
 
-The controller handler uses the upstream radial dead zone and both Android right-stick axis conventions. Disconnecting or losing focus clears movement. Use Forge 4.5 on both phones. Co-op checks the game version before starting.
+The controller handler uses the upstream radial dead zone and both Android right-stick axis conventions. Disconnecting or losing focus clears movement. Use matching builds on every device. Co-op checks the game version before starting.

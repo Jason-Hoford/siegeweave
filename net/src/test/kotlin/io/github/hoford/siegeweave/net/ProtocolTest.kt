@@ -1,8 +1,10 @@
 package io.github.hoford.siegeweave.net
 
+import io.github.hoford.siegeweave.sim.Activate
 import io.github.hoford.siegeweave.sim.Build
 import io.github.hoford.siegeweave.sim.Deploy
 import io.github.hoford.siegeweave.sim.Move
+import io.github.hoford.siegeweave.sim.Power
 import io.github.hoford.siegeweave.sim.Recycle
 import io.github.hoford.siegeweave.sim.SetProduction
 import io.github.hoford.siegeweave.sim.SwitchBridges
@@ -24,6 +26,7 @@ class ProtocolTest {
                 SetProduction(0, 12, 5),
                 Deploy(1, listOf(300, 0, 0, 12, 0, 1)),
                 SwitchBridges(1),
+                Activate(3, Power.EMP),
             )
         for (m in listOf(
             Message.Lobby(3, "hard", true),

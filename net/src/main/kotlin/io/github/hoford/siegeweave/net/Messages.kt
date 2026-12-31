@@ -1,9 +1,11 @@
 package io.github.hoford.siegeweave.net
 
+import io.github.hoford.siegeweave.sim.Activate
 import io.github.hoford.siegeweave.sim.Build
 import io.github.hoford.siegeweave.sim.Command
 import io.github.hoford.siegeweave.sim.Deploy
 import io.github.hoford.siegeweave.sim.Move
+import io.github.hoford.siegeweave.sim.Power
 import io.github.hoford.siegeweave.sim.Recycle
 import io.github.hoford.siegeweave.sim.SetProduction
 import io.github.hoford.siegeweave.sim.SwitchBridges
@@ -123,7 +125,7 @@ sealed interface Message {
 }
 
 object Protocol {
-    const val VERSION: Int = 3
+    const val VERSION: Int = 4
 
     const val BYE_LEFT: Int = 0
     const val BYE_PROTOCOL_MISMATCH: Int = 1
@@ -154,6 +156,7 @@ object Protocol {
     private const val C_PRODUCTION = 6
     private const val C_DEPLOY = 7
     private const val C_BRIDGES = 8
+    private const val C_ACTIVATE = 9
 
     private const val MAX_LIST = 4096
     private const val MAX_STATE = 1 shl 20
@@ -374,6 +377,7 @@ object Protocol {
                 is SetProduction -> C_PRODUCTION
                 is Deploy -> C_DEPLOY
                 is SwitchBridges -> C_BRIDGES
+                is Activate -> C_ACTIVATE
             },
         )
         out.writeByte(command.player)
@@ -407,6 +411,10 @@ object Protocol {
                 command.counts.forEach(out::writeShort)
             }
 
+            is Activate -> {
+                out.writeByte(command.power.ordinal)
+            }
+
             is Tether, is SwitchBridges -> {}
         }
     }
@@ -415,15 +423,48 @@ object Protocol {
         val type = input.readUnsignedByte()
         val player = input.readUnsignedByte()
         return when (type) {
-            C_MOVE -> Move(player, input.readByte().toInt(), input.readByte().toInt())
-            C_BUILD -> Build(player, input.readUnsignedByte(), input.readShort().toInt(), input.readShort().toInt())
-            C_UPGRADE -> Upgrade(player, input.readInt())
-            C_RECYCLE -> Recycle(player, input.readInt())
-            C_TETHER -> Tether(player)
-            C_PRODUCTION -> SetProduction(player, input.readInt(), input.readUnsignedByte())
-            C_DEPLOY -> Deploy(player, List(input.readUnsignedByte()) { input.readShort().toInt() })
-            C_BRIDGES -> SwitchBridges(player)
-            else -> throw IOException("unknown command type $type")
+            C_MOVE -> {
+                Move(player, input.readByte().toInt(), input.readByte().toInt())
+            }
+
+            C_BUILD -> {
+                Build(player, input.readUnsignedByte(), input.readShort().toInt(), input.readShort().toInt())
+            }
+
+            C_UPGRADE -> {
+                Upgrade(player, input.readInt())
+            }
+
+            C_RECYCLE -> {
+                Recycle(player, input.readInt())
+            }
+
+            C_TETHER -> {
+                Tether(player)
+            }
+
+            C_PRODUCTION -> {
+                SetProduction(player, input.readInt(), input.readUnsignedByte())
+            }
+
+            C_DEPLOY -> {
+                Deploy(player, List(input.readUnsignedByte()) { input.readShort().toInt() })
+            }
+
+            C_BRIDGES -> {
+                SwitchBridges(player)
+            }
+
+            C_ACTIVATE -> {
+                Activate(
+                    player,
+                    Power.entries.getOrNull(input.readUnsignedByte()) ?: throw IOException("unknown power"),
+                )
+            }
+
+            else -> {
+                throw IOException("unknown command type $type")
+            }
         }
     }
 }

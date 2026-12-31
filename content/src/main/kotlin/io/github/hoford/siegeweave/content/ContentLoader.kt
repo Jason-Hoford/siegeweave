@@ -263,19 +263,22 @@ object ContentLoader {
             }
         }
 
-        fun difficulty(f: ObjReader): DifficultyDef =
-            DifficultyDef(
+        fun difficulty(f: ObjReader): DifficultyDef {
+            val coopIncome = f.milli("coopIncome", 0, 10)
+            return DifficultyDef(
                 id = f.string("id"),
                 name = f.string("name"),
                 decisionTicks = maxOf(1, f.ticks("decision")),
                 incomeMilli = f.milli("income", 0, 10),
-                coopIncomeMilli = f.milli("coopIncome", 0, 10),
+                coopIncomeMilli = coopIncome,
+                trioIncomeMilli = f.milli("trioIncome", 0, 10, coopIncome),
                 attackStrength = f.int("attackStrength", 1, 10_000),
                 maxStructures = f.int("maxStructures", 1, 500),
                 plansMazes = f.bool("plansMazes", true),
                 steerTicks = f.int("steerTicks", 1, 30, 4),
                 startTicks = f.ticks("startDelay", 0),
             ).also { f.done() }
+        }
 
         fun flags(
             f: ObjReader,
@@ -308,6 +311,7 @@ object ContentLoader {
             ore?.done()
             val r = f.obj("rival")
             val income = r?.milli("income", 0, 10, 1000) ?: 1000
+            val coopIncome = r?.milli("coopIncome", 0, 10, income) ?: income
             val rival =
                 RivalProfile(
                     r?.string("name").orEmpty(),
@@ -315,7 +319,8 @@ object ContentLoader {
                     r?.milli("defense", 0, 10) ?: 1000,
                     r?.milli("attack", 0, 10) ?: 1000,
                     income,
-                    r?.milli("coopIncome", 0, 10, income) ?: income,
+                    coopIncome,
+                    r?.milli("trioIncome", 0, 10, coopIncome) ?: coopIncome,
                 )
             if (r == null) f.problem("missing \"rival\"") else r.done()
             val start =

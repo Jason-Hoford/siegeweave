@@ -1,8 +1,11 @@
 package io.github.hoford.siegeweave.uirc
 
+import io.github.hoford.siegeweave.sim.Activate
 import io.github.hoford.siegeweave.sim.Command
 import io.github.hoford.siegeweave.sim.Deploy
+import io.github.hoford.siegeweave.sim.Power
 import io.github.hoford.siegeweave.sim.Recycle
+import io.github.hoford.siegeweave.sim.Reject
 import io.github.hoford.siegeweave.sim.SetProduction
 import io.github.hoford.siegeweave.sim.SimConfig
 import io.github.hoford.siegeweave.sim.Simulation
@@ -63,6 +66,35 @@ object MatchActions {
         val team = SimConfig.teamOf(seat)
         val selected = sim.structure(input.selected)?.takeIf { it.team == team }
         return when (name) {
+            "power" -> {
+                val power = Power.entries.find { it.name == value } ?: return MatchAction.None
+                when (sim.powerProblem(seat, power)) {
+                    null -> {
+                        MatchAction.Submit(Activate(seat, power))
+                    }
+
+                    Reject.SHIP_DOWN -> {
+                        MatchAction.Hint("ship_down")
+                    }
+
+                    Reject.NOT_AVAILABLE -> {
+                        MatchAction.Hint(
+                            if (sim.recharge(seat) >
+                                0
+                            ) {
+                                "charging"
+                            } else {
+                                "already_active"
+                            },
+                        )
+                    }
+
+                    else -> {
+                        MatchAction.Hint("need_${power.name.lowercase()}")
+                    }
+                }
+            }
+
             "pick" -> {
                 val type = sim.catalog.structure(value.orEmpty())
                 if (type < 0 || !sim.mission.structures[type]) MatchAction.None else MatchAction.Place(type)

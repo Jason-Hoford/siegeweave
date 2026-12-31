@@ -1,0 +1,23 @@
+Training games 50000 min switches 4 games below two switches 0 mean response changes 4.59 draws/timeouts 3
+fresh games 2268 min switches 4 games below two switches 0 mean response changes 1.96 draws/timeouts 2
+| fresh | 567 | 144 (25.4%) | 165 (29.1%) | 271 (47.8%) | 278 (49.0%) |
+| easy | 189 | 39 (20.6%) | 41 (21.7%) | 65 (34.4%) | 74 (39.2%) |
+| hard | 189 | 62 (32.8%) | 69 (36.5%) | 110 (58.2%) | 112 (59.3%) |
+| normal | 189 | 43 (22.8%) | 55 (29.1%) | 96 (50.8%) | 92 (48.7%) |
+| 1 | 189 | 40 (21.2%) | 49 (25.9%) | 77 (40.7%) | 80 (42.3%) |
+| 2 | 189 | 44 (23.3%) | 50 (26.5%) | 89 (47.1%) | 98 (51.9%) |
+| 3 | 189 | 60 (31.7%) | 66 (34.9%) | 105 (55.6%) | 100 (52.9%) |
+vs 0 gains 190 losses 56 delta 23.6 +/- 12.5 pp
+vs 1 gains 168 losses 55 delta 19.9 +/- 9.8 pp
+vs 2 gains 83 losses 76 delta 1.2 +/- 4.3 pp
+novel games 2268 min switches 6 games below two switches 0 mean response changes 2.08 draws/timeouts 0
+| novel | 567 | 122 (21.5%) | 165 (29.1%) | 242 (42.7%) | 270 (47.6%) |
+| easy | 189 | 25 (13.2%) | 49 (25.9%) | 58 (30.7%) | 73 (38.6%) |
+| hard | 189 | 52 (27.5%) | 61 (32.3%) | 96 (50.8%) | 106 (56.1%) |
+| normal | 189 | 45 (23.8%) | 55 (29.1%) | 88 (46.6%) | 91 (48.1%) |
+| 1 | 189 | 43 (22.8%) | 50 (26.5%) | 73 (38.6%) | 85 (45.0%) |
+| 2 | 189 | 38 (20.1%) | 60 (31.7%) | 75 (39.7%) | 82 (43.4%) |
+| 3 | 189 | 41 (21.7%) | 55 (29.1%) | 94 (49.7%) | 103 (54.5%) |
+vs 0 gains 192 losses 44 delta 26.1 +/- 10.7 pp
+vs 1 gains 166 losses 61 delta 18.5 +/- 9.9 pp
+vs 2 gains 83 losses 55 delta 4.9 +/- 4.4 pp

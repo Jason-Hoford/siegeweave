@@ -1,9 +1,11 @@
 package io.github.hoford.siegeweave.uirc
 
 import io.github.hoford.siegeweave.content.ContentLoader
+import io.github.hoford.siegeweave.sim.Activate
 import io.github.hoford.siegeweave.sim.Deploy
 import io.github.hoford.siegeweave.sim.MatchSetup
 import io.github.hoford.siegeweave.sim.Move
+import io.github.hoford.siegeweave.sim.Power
 import io.github.hoford.siegeweave.sim.Simulation
 import io.github.hoford.siegeweave.sim.Tether
 import io.github.hoford.siegeweave.sim.Upgrade
@@ -22,6 +24,22 @@ class MatchActionsTest {
         name: String,
         value: String? = null,
     ) = MatchActions.resolve(name, value, sim, 0, input)
+
+    @Test
+    fun powersKeepTheChargeUntilAValidOrder() {
+        assertEquals(MatchAction.None, tap("power", "unknown"))
+        assertEquals(MatchAction.Hint("need_emp"), tap("power", "EMP"))
+        repeat(300) { sim.step() }
+        val launch = assertIs<MatchAction.Submit>(tap("deploy", "100"))
+        sim.step(listOf(launch.command))
+        val power = assertIs<MatchAction.Submit>(tap("power", "SHIELD"))
+        assertEquals(Activate(0, Power.SHIELD), power.command)
+        sim.step(listOf(power.command))
+        val vars = MatchVariables(sim, 0)
+        vars.read(input)
+        assertEquals(90f, vars.value("chargeSeconds"))
+        assertEquals(MatchAction.Hint("charging"), tap("power", "OVERDRIVE"))
+    }
 
     @Test
     fun `picking a structure starts placing it`() {

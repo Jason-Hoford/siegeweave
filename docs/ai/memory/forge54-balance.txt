@@ -1,0 +1,20 @@
+content 7fa314554729, 21 missions
+Paced allies, seeds 1600000 through 1600023, powers=true
+  casts (allies/rival) OVERDRIVE=986/721, SHIELD=57/87, GRAVITY=938/1158, EMP=461/476
+1p easy   wins by mission [23, 21, 19, 18, 16, 23, 21, 13, 20, 14, 24, 23, 19, 15, 19, 12, 15, 16, 19, 17, 20] total 387/504 (76.8%), unfinished 0
+  casts (allies/rival) OVERDRIVE=904/811, SHIELD=46/76, GRAVITY=987/1131, EMP=488/440
+1p normal wins by mission [16, 19, 16, 22, 13, 23, 18, 17, 20, 15, 22, 16, 21, 12, 16, 9, 20, 13, 17, 20, 18] total 363/504 (72.0%), unfinished 0
+  casts (allies/rival) OVERDRIVE=835/866, SHIELD=42/79, GRAVITY=1149/1003, EMP=433/555
+1p hard   wins by mission [6, 17, 12, 14, 7, 15, 10, 15, 12, 9, 24, 20, 13, 12, 13, 8, 10, 14, 17, 14, 11] total 273/504 (54.2%), unfinished 0
+  casts (allies/rival) OVERDRIVE=1733/629, SHIELD=171/97, GRAVITY=1406/1168, EMP=1376/413
+2p easy   wins by mission [20, 20, 21, 20, 23, 19, 22, 19, 19, 18, 22, 21, 19, 15, 21, 20, 14, 15, 17, 19, 16] total 400/504 (79.4%), unfinished 0
+  casts (allies/rival) OVERDRIVE=1737/714, SHIELD=141/69, GRAVITY=1413/1185, EMP=1351/335
+2p normal wins by mission [17, 20, 17, 15, 16, 13, 21, 12, 12, 14, 19, 18, 21, 17, 15, 16, 16, 13, 17, 20, 21] total 350/504 (69.4%), unfinished 0
+  casts (allies/rival) OVERDRIVE=1624/778, SHIELD=133/106, GRAVITY=1833/1035, EMP=1199/508
+2p hard   wins by mission [16, 14, 16, 13, 16, 8, 19, 23, 11, 20, 23, 13, 19, 14, 8, 14, 12, 13, 11, 20, 16] total 319/504 (63.3%), unfinished 0
+  casts (allies/rival) OVERDRIVE=2494/578, SHIELD=357/74, GRAVITY=1876/1281, EMP=2253/353
+3p easy   wins by mission [20, 24, 22, 20, 21, 17, 23, 23, 18, 17, 23, 23, 19, 15, 20, 18, 19, 19, 20, 22, 19] total 422/504 (83.7%), unfinished 0
+  casts (allies/rival) OVERDRIVE=2533/680, SHIELD=315/70, GRAVITY=1990/1254, EMP=2240/353
+3p normal wins by mission [14, 16, 21, 17, 17, 14, 21, 18, 17, 15, 21, 18, 17, 16, 16, 16, 18, 15, 20, 22, 19] total 368/504 (73.0%), unfinished 0
+  casts (allies/rival) OVERDRIVE=2358/752, SHIELD=280/85, GRAVITY=2370/1085, EMP=2022/469
+3p hard   wins by mission [18, 17, 14, 14, 11, 12, 18, 15, 14, 12, 23, 16, 15, 18, 11, 14, 11, 16, 16, 20, 12] total 317/504 (62.9%), unfinished 0

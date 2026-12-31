@@ -2,6 +2,23 @@
 
 Destroy the rival core before it destroys yours. Your ship builds and hauls. Your troops march on their own. Watch **where the first wave gets through** before spending the next load of Flux.
 
+## Pilot powers
+
+Tap **Powers** beside **Army**, then tap an ability. On a gamepad, press L3 to open the menu and cycle through the choices, R3 to activate, or Back to cancel. The battle continues while you choose.
+
+You start with one charge. All four choices use it. A successful activation starts a 90-second countdown on your button. A failed attempt keeps the charge. Your ship must be flying. You can activate a power from anywhere, including the opposite side of a gate. The rival has the same powers and recharge time.
+
+| Power | Effect | When to use it |
+| --- | --- | --- |
+| Overdrive | All friendly troops move 30% faster for 8 seconds. | Launch first, then accelerate as your front line enters range or approaches a blue crossing. |
+| Shield | Friendly troops take 30% less turret damage for 7 seconds. The stronger protection wins near an Aegis. | Cover a slow column under fire. Shield cannot save troops on melting lava. |
+| Gravity | Rival troops move 30% slower for 6 seconds. | Wait until attackers are inside overlapping gun ranges. Overdrive and opposing Gravity cancel while both are active. |
+| EMP | Jam up to three enemy turrets within three tiles of any friendly troop for 3 seconds. | Wait until your wave reaches the guns. The pulse hits only currently active targets in range. |
+
+**Solo** — Against a fortified gate exit, try EMP as the first Bulwark appears. If the rival keeps breaking through at home, save Gravity for the next wave.
+
+**Co-op** — Each pilot has a separate charge. Call the first power before you activate it. One pilot can accelerate a wave while another jams the guns at the far end. A third can save Gravity for a counterattack. The team cannot refresh an active power by repeating it.
+
 ## A plan that leaves time to react
 
 - **Before Ready**, mark the last bend before your core and a short ore route. In co-op, agree who will launch. Both ships spend the same Flux and draw from the same reserve.

@@ -37,6 +37,69 @@ class Simulation(
     private val fluxes = IntArray(SimConfig.TEAMS) { mission.startingFlux }
     private val incomeAcc = IntArray(SimConfig.TEAMS)
     private val incomes = IntArray(SimConfig.TEAMS) { rules.incomeMilli }
+    private val readyAt = IntArray(SimConfig.SEATS)
+    private val powerEnds = Array(SimConfig.TEAMS) { IntArray(Power.entries.size) }
+
+    fun recharge(seat: Int): Int = (readyAt[seat] - tick).coerceAtLeast(0)
+
+    fun remaining(
+        team: Int,
+        power: Power,
+    ): Int = (powerEnds[team][power.ordinal] - tick).coerceAtLeast(0)
+
+    /** EMP reaches guns near troops already in the field, even on the far side of a gate. */
+    fun empTarget(
+        team: Int,
+        gun: Structure,
+    ): Boolean {
+        if (gun.team == team || gun.def.kind != StructureKind.TURRET || gun.jamTicks > 0 || gun.hp <= 0) return false
+        for (i in 0 until units.count) {
+            if (units.team[i] == team && units.hp[i] > 0 &&
+                Fx.dist2(units.x[i] - gun.centerX, units.y[i] - gun.centerY) <= square(Power.EMP_RADIUS)
+            ) {
+                return true
+            }
+        }
+        return false
+    }
+
+    fun powerProblem(
+        seat: Int,
+        power: Power,
+    ): Reject? {
+        if (!seated(seat)) return Reject.BAD_PLAYER
+        if (finished) return Reject.MATCH_OVER
+        val ship = ships[seat]
+        if (!ship.alive) return Reject.SHIP_DOWN
+        if (recharge(seat) > 0 || remaining(ship.team, power) > 0) return Reject.NOT_AVAILABLE
+        if (power == Power.EMP && structures.none { empTarget(ship.team, it) }) return Reject.NOTHING_NEAR
+        val affected = if (power == Power.GRAVITY) 1 - ship.team else ship.team
+        if (active(affected) == 0) return Reject.NOTHING_NEAR
+        return null
+    }
+
+    private fun activate(
+        ship: Ship,
+        power: Power,
+    ): Reject? {
+        powerProblem(ship.seat, power)?.let { return it }
+        val duration = power.seconds * SimConfig.TICK_HZ
+        if (power == Power.EMP) {
+            var hits = 0
+            for (gun in structures) {
+                if (!empTarget(ship.team, gun)) continue
+                // runStructures decrements jams before the first shot this tick.
+                gun.jamTicks = duration + 1
+                eventList += JamPulse(gun.centerX, gun.centerY, Fx.ONE)
+                if (++hits == 3) break
+            }
+        }
+        eventList += PowerUsed(ship.seat, power)
+        readyAt[ship.seat] = tick + Power.RECHARGE
+        powerEnds[ship.team][power.ordinal] = tick + duration
+        return null
+    }
+
     private val coreHps = IntArray(SimConfig.TEAMS) { rules.coreHp }
 
     /** Units made and waiting, and units ordered out but still inside, by team and type. */
@@ -76,6 +139,8 @@ class Simulation(
         val share =
             if (setup.players == 1) {
                 share(setup.difficulty.incomeMilli, mission.rival.income)
+            } else if (setup.players == 3) {
+                share(setup.difficulty.trioIncomeMilli, mission.rival.trioIncome)
             } else {
                 share(setup.difficulty.coopIncomeMilli, mission.rival.coopIncome)
             }
@@ -291,6 +356,7 @@ class Simulation(
             is Tether -> tether(ship)
             is Deploy -> deploy(ship, c.counts)
             is SwitchBridges -> switchBridges(ship)
+            is Activate -> activate(ship, c.power)
         }
     }
 
@@ -763,7 +829,17 @@ class Simulation(
     private fun pace(
         i: Int,
         def: UnitDef,
-    ): Int = share(def.speed, 940 + units.id[i] * 31 % 121)
+    ): Int {
+        val team = units.team[i]
+        val speed = share(def.speed, 940 + units.id[i] * 31 % 121)
+        val boost = remaining(team, Power.OVERDRIVE) > 0
+        val drag = remaining(1 - team, Power.GRAVITY) > 0
+        return when {
+            boost == drag -> speed
+            boost -> share(speed, 1300)
+            else -> share(speed, 700)
+        }
+    }
 
     private fun advance(
         i: Int,
@@ -1002,7 +1078,8 @@ class Simulation(
         i: Int,
         damage: Int,
     ) {
-        units.hp[i] -= share(damage, shieldMilli(i))
+        val protection = if (remaining(units.team[i], Power.SHIELD) > 0) 700 else 1000
+        units.hp[i] -= share(damage, minOf(protection, shieldMilli(i)))
         if (units.hp[i] > 0) return
         by.kills++
         stats[by.team].kills++
@@ -1077,6 +1154,8 @@ class Simulation(
         io.ints(fluxes)
         io.ints(incomeAcc)
         io.ints(coreHps)
+        io.ints(readyAt)
+        for (ends in powerEnds) io.ints(ends)
         io.ints(spawnTimer)
         for (a in reserves) io.ints(a)
         for (a in leaving) io.ints(a)

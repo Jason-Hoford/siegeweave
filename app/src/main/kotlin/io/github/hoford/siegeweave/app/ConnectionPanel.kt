@@ -17,6 +17,8 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.Window
 import android.widget.Button
 import android.widget.EditText
@@ -34,6 +36,7 @@ class ConnectionPanel(
     private val activity: Activity,
     private val connector: CoopConnector,
     private val bluetooth: (Boolean, (Int) -> Unit) -> Unit,
+    private val watch: (InetSocketAddress) -> Unit,
     private val cancel: () -> Unit,
 ) {
     private val handler = Handler(Looper.getMainLooper())
@@ -42,14 +45,37 @@ class ConnectionPanel(
     private val ink = Color.parseColor("#10191E")
     private val muted = Color.parseColor("#C0CED2")
     private val body = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+    internal var pad: AndroidPad? = null
+    private val scroll = ScrollView(activity).apply { addView(body) }
     private val dialog =
-        Dialog(activity).apply {
+        object : Dialog(activity) {
+            override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
+                pad?.motion(event) == true || super.dispatchGenericMotionEvent(event)
+
+            override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+                pad?.key(event) == true || super.dispatchKeyEvent(event)
+
+            override fun onWindowFocusChanged(hasFocus: Boolean) {
+                super.onWindowFocusChanged(hasFocus)
+                if (!hasFocus) pad?.reset()
+            }
+
+            override fun onStop() {
+                pad?.reset()
+                super.onStop()
+            }
+        }.apply {
             requestWindowFeature(Window.FEATURE_NO_TITLE)
-            setContentView(ScrollView(activity).apply { addView(body) })
+            setContentView(scroll)
             window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setCanceledOnTouchOutside(false)
             setOnCancelListener { cancel() }
         }
+
+    internal val padWindow get() = if (dialog.isShowing) dialog.window else null
+
+    internal fun scrollBy(pixels: Int) = scroll.scrollBy(0, pixels)
+
     private var host = false
     private var generation = 0
     private var scan: PhoneScan? = null
@@ -60,6 +86,7 @@ class ConnectionPanel(
     private var roomTitle = ""
     private var roomAddress = ""
     private var roomNote = ""
+    private var watching = false
     private var wifi = false
     private var trio = false
     private var connected = 1
@@ -107,6 +134,7 @@ class ConnectionPanel(
     }
 
     private fun page(title: String) {
+        scroll.scrollTo(0, 0)
         body.removeAllViews()
         retryLabel = null
         body.background = shape(ink)
@@ -181,6 +209,7 @@ class ConnectionPanel(
     }
 
     private fun choose(message: String = "") {
+        watching = false
         reset()
         connector.stop()
         page(if (host) "Host a game" else "Join a game")
@@ -191,6 +220,10 @@ class ConnectionPanel(
             button("Wi-Fi   /   3 players", true) { wifi(true) }
         } else {
             button("Wi-Fi   /   Find a room", true) { wifi() }
+            button("Watch live   /   Spectator") {
+                watching = true
+                wifi()
+            }
         }
         button("Bluetooth   /   2 players") { radio() }
         button("Cancel") { cancel() }
@@ -363,7 +396,8 @@ class ConnectionPanel(
     }
 
     private fun search(network: LocalNetwork) {
-        page("Find a room")
+        page(if (watching) "Watch live" else "Find a room")
+        if (watching) label("Ask the host to pause and enable spectators on this Wi-Fi.", 14)
         val status = label("Searching this Wi-Fi network…")
         val list = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         body.addView(list)
@@ -381,10 +415,30 @@ class ConnectionPanel(
             val endpoint = network.parse(input.text.toString().trim())
             if (endpoint == null) input.error = "Enter the host’s local address and port" else join(endpoint)
         }
+        button("Address keypad") {
+            page("Enter Wi-Fi address")
+            val address = label(input.text.toString(), 17, accent)
+            for (keys in listOf("1234", "5678", "90.:")) {
+                val row = LinearLayout(activity)
+                body.addView(row)
+                for (digit in keys) {
+                    button(digit.toString(), parent = row) {
+                        if (address.length() < 21) address.append(digit.toString())
+                    }
+                    row.getChildAt(row.childCount - 1).layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                }
+            }
+            button("Delete") { address.text = address.text.dropLast(1) }
+            button("Join", true) {
+                val endpoint = network.parse(address.text.toString().trim())
+                if (endpoint == null) address.error = "Check the address and port" else join(endpoint)
+            }
+            button("Return to search") { wifi() }
+        }
         button("Search again") { wifi() }
         back()
         nearby =
-            NearbyRooms(activity, network) { status.text = "Enter an address below." }.also { rooms ->
+            NearbyRooms(activity, network, watching) { status.text = "Enter an address below." }.also { rooms ->
                 rooms.search { entries ->
                     list.removeAllViews()
                     status.text = if (entries.isEmpty()) "Waiting for a host…" else "Choose the host’s room."
@@ -394,6 +448,10 @@ class ConnectionPanel(
     }
 
     private fun join(endpoint: InetSocketAddress) {
+        if (watching) {
+            watch(endpoint)
+            return
+        }
         reset()
         val ticket = UUID.randomUUID()
         page("Confirm on the host")

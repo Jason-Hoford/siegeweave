@@ -3,6 +3,7 @@ plugins {
 }
 
 android {
+    buildFeatures { buildConfig = true }
     namespace = "io.github.hoford.siegeweave.app"
     compileSdk =
         libs.versions.compileSdk
@@ -19,8 +20,9 @@ android {
             libs.versions.targetSdk
                 .get()
                 .toInt()
-        versionCode = 13
+        versionCode = 15
         versionName = "0.0.1"
+        buildConfigField("boolean", "OPEN_CAMPAIGN", "false")
     }
 
     compileOptions {
@@ -33,7 +35,9 @@ android {
         create("forge") {
             initWith(getByName("debug"))
             applicationIdSuffix = ".forge"
-            versionNameSuffix = "-forge.5.2"
+            val openCampaign = providers.gradleProperty("openCampaign").orNull.toBoolean()
+            buildConfigField("boolean", "OPEN_CAMPAIGN", openCampaign.toString())
+            versionNameSuffix = if (openCampaign) "-forge.5.4-unlocked" else "-forge.5.4"
             signingConfig = signingConfigs.getByName("debug")
             isDebuggable = false
             matchingFallbacks += "debug"

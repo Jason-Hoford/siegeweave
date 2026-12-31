@@ -48,6 +48,8 @@ class MatchRunner(
     var beforeTick: ((Simulation) -> Unit)? = null
 
     /** Called after every tick, while [Simulation.events] still holds that tick's events. */
+    var recordTick: ((List<Command>) -> Unit)? = null
+
     var onTick: ((Simulation) -> Unit)? = null
 
     /** Seconds the simulation has been waiting for the other phone's input; 0 while it runs. */
@@ -90,7 +92,9 @@ class MatchRunner(
         remember()
         beforeTick?.invoke(sim)
         for (bot in bots) for (c in bot.decide(sim)) submit(c)
-        sim.step(feed.take(sim.tick))
+        val commands = feed.take(sim.tick)
+        sim.step(commands)
+        recordTick?.invoke(commands)
         feed.stepped(sim)
         onTick?.invoke(sim)
     }

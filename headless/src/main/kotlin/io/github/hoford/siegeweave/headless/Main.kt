@@ -1,17 +1,26 @@
 package io.github.hoford.siegeweave.headless
 
+import io.github.hoford.siegeweave.ai.AdaptiveStrategy
 import io.github.hoford.siegeweave.ai.Commander
+import io.github.hoford.siegeweave.ai.StrategicMemory
+import io.github.hoford.siegeweave.ai.Strategy
 import io.github.hoford.siegeweave.content.ContentLoader
 import io.github.hoford.siegeweave.content.GameContent
+import io.github.hoford.siegeweave.sim.Activate
 import io.github.hoford.siegeweave.sim.CommandRejected
 import io.github.hoford.siegeweave.sim.CommandSchedule
 import io.github.hoford.siegeweave.sim.DifficultyDef
 import io.github.hoford.siegeweave.sim.MatchSetup
+import io.github.hoford.siegeweave.sim.MatchTrace
 import io.github.hoford.siegeweave.sim.Outcome
+import io.github.hoford.siegeweave.sim.Power
+import io.github.hoford.siegeweave.sim.PowerUsed
 import io.github.hoford.siegeweave.sim.RivalProfile
 import io.github.hoford.siegeweave.sim.SimConfig
 import io.github.hoford.siegeweave.sim.Simulation
+import java.io.File
 import java.util.stream.IntStream
+import java.util.zip.GZIPOutputStream
 import kotlin.random.Random
 
 /** The stand-in player: a steady all-rounder at the Normal difficulty's pace. */
@@ -21,6 +30,7 @@ val STAND_IN: RivalProfile = RivalProfile("Stand-in", 1000, 1000, 1000)
 private fun pacedPlayer(
     seat: Int,
     seed: Long,
+    strategy: Strategy?,
 ): Commander {
     val variation = Random(seed * 31 + seat)
     // Keep this benchmark independent of the difficulty being tuned.
@@ -41,6 +51,7 @@ private fun pacedPlayer(
         STAND_IN,
         steerTicks = variation.nextInt(7, 10),
         startTick = variation.nextInt(60, 151),
+        strategy = strategy,
     )
 }
 
@@ -50,6 +61,7 @@ class Result(
     val hash: Long,
     val peakUnits: Int,
     val rejected: Map<String, Int>,
+    val casts: Array<IntArray>,
 )
 
 /** Plays a match with bots in every seat. */
@@ -61,59 +73,121 @@ fun play(
     seed: Long,
     maxTicks: Int = 30 * 60 * SimConfig.TICK_HZ,
     paced: Boolean = false,
+    powers: Boolean = true,
+    rival: Strategy? = StrategicMemory(),
+    opponent: ((Int) -> Strategy)? = null,
+    recording: File? = null,
 ): Result {
     val def = content.mission(mission)
     val sim = Simulation(MatchSetup(content.catalog, def, content.difficulty(difficulty), seed, players))
+    val trace = recording?.let { MatchTrace(sim, "headless", content.hash, true) }
     val bots =
-        List(players) {
-            if (paced) pacedPlayer(it, seed) else Commander(it, content.difficulty("normal"), STAND_IN)
+        List(players) { index ->
+            val seat = if (index == 2) SimConfig.THIRD_SEAT else index
+            if (paced) {
+                pacedPlayer(
+                    seat,
+                    seed,
+                    opponent?.invoke(seat),
+                )
+            } else {
+                Commander(seat, content.difficulty("normal"), STAND_IN)
+            }
         } +
-            Commander(SimConfig.RIVAL_SEAT, content.difficulty(difficulty), def.rival)
-    // Lockstep queues both phones' orders, including the host-controlled rival.
-    val delay = if (paced && players == 2) SimConfig.COMMAND_DELAY_TICKS else 0
+            Commander(SimConfig.RIVAL_SEAT, content.difficulty(difficulty), def.rival, strategy = rival)
+    // Lockstep queues all pilots' orders, including the host-controlled rival.
+    val delay = if (paced && players > 1) SimConfig.COMMAND_DELAY_TICKS else 0
     val schedule = CommandSchedule()
     var peak = 0
+    val casts = Array(SimConfig.TEAMS) { IntArray(Power.entries.size) }
     val rejected = sortedMapOf<String, Int>()
     while (!sim.finished && sim.tick < maxTicks) {
         for (bot in bots) {
-            for (command in bot.decide(sim)) schedule.add(sim.tick + delay, command)
+            for (command in bot.decide(sim)) {
+                if (powers || command !is Activate) schedule.add(sim.tick + delay, command)
+            }
         }
-        sim.step(schedule.take(sim.tick))
+        val commands = schedule.take(sim.tick)
+        sim.step(commands)
+        trace?.record(commands)
         peak = maxOf(peak, sim.units.count)
         for (e in sim.events) {
+            if (e is PowerUsed) casts[SimConfig.teamOf(e.seat)][e.power.ordinal]++
             if (e is CommandRejected) rejected.merge("${e.command::class.simpleName}:${e.reason}", 1, Int::plus)
         }
     }
-    return Result(sim, sim.stateHash(), peak, rejected)
+    if (recording != null && trace != null) {
+        GZIPOutputStream(recording.outputStream()).bufferedWriter().use { it.write(trace.snapshot()) }
+    }
+    return Result(sim, sim.stateHash(), peak, rejected, casts)
 }
 
 /**
  * Plays matches without graphics.
  *
- * `--mission N` `--difficulty easy|normal|hard` `--players 1|2` `--seeds N` `--detail` `--bench` `--paced`
+ * `--mission N` `--difficulty easy|normal|hard` `--players 1|2|3` `--seeds N` `--detail` `--bench` `--paced`
  *
- * `--balance --seeds N --first-seed S` runs the entire campaign with paced allies in both modes.
+ * `--balance --seeds N --first-seed S` runs the entire campaign with paced allies in all three modes.
  */
 fun main(args: Array<String>) {
     fun option(name: String): String? = args.indexOf("--$name").takeIf { it >= 0 }?.let { args.getOrNull(it + 1) }
     val content = ContentLoader.load()
     println("content ${content.hash.take(12)}, ${content.missions.size} missions")
+    option("replay")?.let {
+        val sim = replay(content, File(it))
+        println("Verified mission ${sim.mission.number}, ${sim.setup.players} pilots, tick ${sim.tick}, ${sim.outcome}")
+        return
+    }
+    option("memory-train")?.let { return memoryExperiment(content, File(it)) }
+    if ("--train" in args) return train(content, option("save"))
+    val book = option("playbook")?.let { loadBook(it) }
+    val memory = option("memory")?.let { decodeWeights(File(it).readText().trim()) }
+    require(memory == null || book == null) { "Choose --memory or --playbook" }
+    val rivalFactory: () -> Strategy? = {
+        when {
+            memory != null -> StrategicMemory(memory)
+            book != null -> AdaptiveStrategy(book)
+            "--baseline" in args -> null
+            else -> StrategicMemory()
+        }
+    }
+    if ("--challenge" in args) return challenge(content, requireNotNull(book) { "Supply --playbook FILE" })
     val seeds = option("seeds")?.toInt() ?: 4
     require(seeds > 0)
     val first = option("first-seed")?.toLong() ?: 1L
     val difficulties = option("difficulty")?.let { listOf(content.difficulty(it)) } ?: content.difficulties
+    val teamSize = option("players")?.toInt()
+    require(teamSize == null || teamSize in 1..3) { "Choose 1, 2 or 3 players" }
     if ("--balance" in args) {
-        balance(content, difficulties, first, seeds)
+        balance(content, difficulties, first, seeds, teamSize, "--no-powers" !in args, rivalFactory)
         return
     }
     val missions = option("mission")?.let { listOf(it.toInt()) } ?: content.missions.map { it.number }
-    val players = option("players")?.toInt() ?: 1
+    val players = teamSize ?: 1
+    val recording = option("record")?.let(::File)
+    require(recording == null || (missions.size == 1 && difficulties.size == 1 && seeds == 1 && !recording.exists())) {
+        "Choose one mission, one difficulty, --seeds 1 and a new --record path"
+    }
     val started = System.nanoTime()
     var ticks = 0L
     for (m in missions) {
         for (difficulty in difficulties) {
             val d = difficulty.id
-            val results = List(seeds) { play(content, m, d, players, first + it, paced = "--paced" in args) }
+            val results =
+                List(seeds) {
+                    play(
+                        content,
+                        m,
+                        d,
+                        players,
+                        first + it,
+                        recording = recording,
+                        paced = "--paced" in args,
+                        rival = rivalFactory(),
+                        powers =
+                            "--no-powers" !in args,
+                    )
+                }
             ticks += results.sumOf { it.sim.tick.toLong() }
             val wins = results.count { it.sim.outcome == Outcome.ALLIES_WON }
             val open = results.count { !it.sim.finished }
@@ -138,6 +212,9 @@ fun main(args: Array<String>) {
 
 private fun detail(r: Result) {
     val sim = r.sim
+    for (team in r.casts.indices) {
+        println("  team $team powers " + Power.entries.joinToString { "${it.name}=${r.casts[team][it.ordinal]}" })
+    }
     println("  seed ${sim.setup.seed}: ${sim.outcome}, hash %016x, rejected ${r.rejected}".format(r.hash))
     for (team in 0 until SimConfig.TEAMS) {
         val s = sim.stats[team]
@@ -161,10 +238,19 @@ private fun balance(
     difficulties: List<DifficultyDef>,
     first: Long,
     seeds: Int,
+    teamSize: Int?,
+    powers: Boolean,
+    rivalFactory: () -> Strategy?,
 ) {
-    println("Paced allies, seeds $first through ${first + seeds - 1}")
-    for (players in 1..2) {
+    println("Paced allies, seeds $first through ${first + seeds - 1}, powers=$powers")
+    for (players in 1..3) {
+        if (teamSize != null && teamSize != players) continue
         for (difficulty in difficulties) {
+            val uses =
+                Array(SimConfig.TEAMS) {
+                    java.util.concurrent.atomic
+                        .AtomicIntegerArray(Power.entries.size)
+                }
             val outcomes =
                 IntStream
                     .range(0, content.missions.size * seeds)
@@ -172,13 +258,35 @@ private fun balance(
                     .map { index ->
                         val mission = content.missions[index % content.missions.size]
                         val seed = first + index / content.missions.size
-                        val sim = play(content, mission.number, difficulty.id, players, seed, paced = true).sim
+                        val result =
+                            play(
+                                content,
+                                mission.number,
+                                difficulty.id,
+                                players,
+                                seed,
+                                paced = true,
+                                powers = powers,
+                                rival = rivalFactory(),
+                            )
+                        for (team in uses.indices) {
+                            for (power in Power.entries) {
+                                uses[team].addAndGet(power.ordinal, result.casts[team][power.ordinal])
+                            }
+                        }
+                        val sim = result.sim
                         when {
                             sim.outcome == Outcome.ALLIES_WON -> 1
                             sim.finished -> 0
                             else -> -1
                         }
                     }.toArray()
+            if (powers) {
+                println(
+                    "  casts (allies/rival) " +
+                        Power.entries.joinToString { "${it.name}=${uses[0][it.ordinal]}/${uses[1][it.ordinal]}" },
+                )
+            }
             val wins = IntArray(content.missions.size)
             for (i in outcomes.indices) if (outcomes[i] == 1) wins[i % wins.size]++
             println(

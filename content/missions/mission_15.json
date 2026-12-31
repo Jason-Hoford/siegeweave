@@ -32,8 +32,9 @@
     "economy": 1,
     "defense": 0.95,
     "attack": 1.2,
-    "income": 1.19,
-    "coopIncome": 2.0
+    "income": 1.32,
+    "coopIncome": 1.81,
+    "trioIncome": 1.896
   },
   "grid": [
     "################################################",

@@ -1,10 +1,24 @@
 # Siegeweave Forge
 
-## Forge 5.2 · Wi-Fi co-op for two or three players
+## Forge 5.4 · Shared map and spectators
+
+Choose **2 ON DEVICE** for two pilots on one screen. To share a running match, use **Pause → Allow Wi-Fi Spectators** on the host. Up to three viewers can use **Join Game → Watch live** on the same trusted network. [Shared play, controls and host load](docs/SHARED-PLAY.md)
+
+## Forge 5.4 · Match recordings
+
+The Forge playtest saves one compressed action log per match on the solo or host device. For co-op, install the same 5.4 build everywhere and let guests know the host records all seats. The files stay local until copied. [Download, replay and review matches](docs/MATCH-REVIEW.md).
+
+## Pilot powers
+
+Tap **Powers** beside Army, then choose Overdrive, Shield, Gravity or EMP. On a controller, click the left stick to open and cycle, then click the right stick to activate. Each pilot recharges independently in 90 seconds. [Power tactics](docs/CAMPAIGN-GUIDE.md#pilot-powers) · [Balance checks](docs/CAMPAIGN-BALANCE.md)
+
+Build the unlocked playtest with `./gradlew -PopenCampaign=true :app:assembleForge`. Use the same 5.4 build on every device. The new co-op commands require protocol 4.
+
+## Previous release · Forge 5.2
 
 **[Download the Android APK](https://github.com/Jason-Hoford/siegeweave/releases/download/forge-v0.0.1-5.2/Siegeweave-Forge-5.2.apk)** · [Release notes and checksum](https://github.com/Jason-Hoford/siegeweave/releases/tag/forge-v0.0.1-5.2) · [21-mission strategy guide](docs/CAMPAIGN-GUIDE.md)
 
-Install 5.2 on every phone. Earlier builds cannot join this version. Keep your current Forge installation in place when updating so your saves stay on the phone. This playtest uses a development signing key.
+For the archived release, install 5.2 on every phone in the room. Keep your current Forge installation in place when updating so your saves stay on the phone. This playtest uses a development signing key.
 
 ### Play together over Wi-Fi
 
@@ -37,6 +51,8 @@ The team score adds 1 point per Flux mined, 10 per enemy unit destroyed and 25 p
 ### 21-mission campaign
 
 Build with `./gradlew :app:assembleForge`. Install `app/build/outputs/apk/forge/app-forge.apk` on **all** devices for co-op. Install over 4.6 with the same signing key to keep campaign progress. Wins on Relay Junction and Twin Foundries move to missions 9 and 16. New missions unlock as you win the preceding battle.
+
+For playtesting, build with `./gradlew -PopenCampaign=true :app:assembleForge`. The unlocked APK opens all 21 missions in solo and for the co-op host on every launch. It records actual wins only. Reinstall a standard Forge build to restore normal progression.
 
 Choose a set on the campaign screen. Each introduces a new troop, with up to six types available in any battle.
 
@@ -89,9 +105,9 @@ Choose a set on the campaign screen. Each introduces a new troop, with up to six
 
 **Stuck on Counterstrike?** You start with a refinery. Put two Sentinels where their fire overlaps, leave a gap in the barriers and place a Drag Field ahead of it. Breakers slow on the approach and drill at full speed once they reach a wall.
 
-**Forge 5.0 playtest** — Open **Field Guide → Strategy** for Plan, Defend, Attack and maps 01–21. Use **Strategy** in the solo briefing, co-op lobby or Pause menu to jump to the selected mission. Back returns to the previous screen. Browsing a guide page does not select a different mission.
+**Mission help** — Open **Field Guide → Strategy** for Plan, Defend, Attack and maps 01–21. Use **Strategy** in the solo briefing, co-op lobby or Pause menu to jump to the selected mission. Back returns to the previous screen. Browsing a guide page does not select a different mission.
 
-The current source gives the rival an opening delay of 8 seconds on Easy, 6 on Normal and 4 on Hard. Starting Flux and passive income are tuned separately for solo and co-op. Both phones need matching game content. These changes require a new build and are not in the linked 4.5 APK.
+In Forge 5.4 the rival uses [strategic memory](docs/ai/memory/README.md) to respond to changes in tactics during each match. Solo, two-player and three-player games have separate rival income settings. The rival has an opening delay of 8 seconds on Easy, 6 on Normal and 4 on Hard. All co-op devices need matching game content. These changes require a new build and are not in the linked 4.5 APK.
 
 [Campaign simulation results](docs/CAMPAIGN-BALANCE.md) · [Structure matchups](docs/forge/structures.png) · [Controller guide](docs/GAMEPAD.md)
 
@@ -148,7 +164,7 @@ Extras for `adb shell am start -n io.github.hoford.siegeweave/.app.MainActivity`
 
 Pair a Bluetooth Xbox controller or DualShock 4 in Android Settings. In a build from this checkout, move either stick in the menus to reveal the cyan cursor. The linked Forge 4.5 APK includes these controls.
 
-Open **Settings → Controller** from the title or pause menu. Select two buttons to swap their actions. Tap the flight or cursor control to invert its vertical axis independently. Changes save automatically. **Reset Defaults** restores normal vertical movement and these assignments.
+In menus, move either stick, click R3 to select and click L3 to go back. In connection lists, push against the top or bottom to scroll. Open **Settings → Controller** from the title or pause menu. Select two buttons to swap their actions. Tap the flight or cursor control to invert its vertical axis independently. Changes save automatically. **Reset Defaults** restores normal vertical movement and these assignments.
 
 | Xbox | PS4 | Default action |
 | --- | --- | --- |

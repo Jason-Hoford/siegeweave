@@ -150,6 +150,8 @@ class DifficultyDef(
     val steerTicks: Int = 4,
     /** Opening delay before the rival pilot begins issuing orders. */
     val startTicks: Int = 0,
+    /** Rival budget against three pilots. */
+    val trioIncomeMilli: Int = coopIncomeMilli,
 )
 
 /** A structure that stands when the match starts. */
@@ -174,6 +176,8 @@ class RivalProfile(
     val income: Int = 1000,
     /** Two ships can exploit some ore layouts more than others. */
     val coopIncome: Int = income,
+    /** Three pilots share the same wallet but can split hauling and construction. */
+    val trioIncome: Int = coopIncome,
 )
 
 class MissionDef(

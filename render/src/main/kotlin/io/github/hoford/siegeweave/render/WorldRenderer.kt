@@ -10,6 +10,7 @@ import com.badlogic.gdx.math.Matrix4
 import io.github.hoford.siegeweave.sim.Fx
 import io.github.hoford.siegeweave.sim.Move
 import io.github.hoford.siegeweave.sim.Navigation
+import io.github.hoford.siegeweave.sim.Power
 import io.github.hoford.siegeweave.sim.SimConfig
 import io.github.hoford.siegeweave.sim.Simulation
 import io.github.hoford.siegeweave.sim.Structure
@@ -494,6 +495,22 @@ class WorldRenderer(
                 }
                 assets.batch.setColor(1f, 1f, 1f, 1f)
                 assets.sprite(cell, x, y, tile * UNIT_SIZE, turned)
+                val team = u.team[i]
+                if (sim.remaining(team, Power.SHIELD) > 0) {
+                    assets.tint(0x5AE6FF, 0.8f)
+                    assets.circle(x, y, tile * 0.49f, tile * 0.055f)
+                }
+                val boost = sim.remaining(team, Power.OVERDRIVE) > 0
+                val drag = sim.remaining(1 - team, Power.GRAVITY) > 0
+                if (boost != drag) {
+                    if (boost && (dx != 0f || dy != 0f)) {
+                        assets.tint(0x5AFFAE, 0.8f)
+                        assets.line(x, y, x - dx * T * tile * 5, y + dy * T * tile * 5, tile * 0.10f)
+                    } else if (drag) {
+                        assets.tint(0xD293FF, 0.85f)
+                        assets.circle(x, y, tile * (0.58f + 0.12f * (clock * 2f % 1f)), tile * 0.06f)
+                    }
+                }
                 if (def.special == UnitSpecial.REPAIR && u.cooldown[i] > def.specialCooldownTicks - 8) {
                     assets.tint(0x59FFC5, 0.55f)
                     assets.circle(x, y, tile * (def.specialCooldownTicks - u.cooldown[i] + 1) / 4f, tile * 0.06f)

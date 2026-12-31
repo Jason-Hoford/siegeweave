@@ -123,6 +123,10 @@ class MatchVariables(
         val flux = sim.flux(team)
         val seconds = sim.tick / SimConfig.TICK_HZ
         set("flux", flux)
+        val charge = sim.recharge(seat)
+        set("powerReady", charge == 0)
+        set("charging", charge > 0)
+        set("chargeSeconds", (charge + SimConfig.TICK_HZ - 1) / SimConfig.TICK_HZ)
         set("towing", sim.ships[seat].cargo != 0)
         values[index.getValue("coreA")] = sim.coreHp(team).toFloat() / sim.rules.coreHp
         values[index.getValue("coreB")] = sim.coreHp(rival).toFloat() / sim.rules.coreHp
@@ -249,6 +253,9 @@ class MatchVariables(
         private val FIXED =
             listOf(
                 "flux",
+                "powerReady",
+                "charging",
+                "chargeSeconds",
                 "towing",
                 "padActive",
                 "deployMode",

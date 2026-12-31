@@ -16,8 +16,10 @@ import java.net.InetSocketAddress
 class NearbyRooms(
     context: Context,
     private val network: LocalNetwork,
+    private val watching: Boolean = false,
     private val unavailable: () -> Unit,
 ) {
+    private val type = if (watching) "_sw-watch._tcp." else TYPE
     private val manager = context.getSystemService(NsdManager::class.java)
     private val main = Handler(Looper.getMainLooper())
     private var active = true
@@ -46,8 +48,8 @@ class NearbyRooms(
     ) {
         val service =
             NsdServiceInfo().apply {
-                serviceName = "Siegeweave $portNumber - $players players"
-                serviceType = TYPE
+                serviceName = if (watching) "Watch Siegeweave $portNumber" else "Siegeweave $portNumber - $players players"
+                serviceType = type
                 port = portNumber
             }
         val listener =
@@ -146,7 +148,7 @@ class NearbyRooms(
                 override fun onDiscoveryStopped(type: String) = Unit
             }
         cleanup = { manager.stopServiceDiscovery(listener) }
-        runCatching { manager.discoverServices(TYPE, NsdManager.PROTOCOL_DNS_SD, listener) }.onFailure { unavailable() }
+        runCatching { manager.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, listener) }.onFailure { unavailable() }
     }
 
     companion object {

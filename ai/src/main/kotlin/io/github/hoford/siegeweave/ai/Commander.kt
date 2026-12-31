@@ -1,5 +1,6 @@
 package io.github.hoford.siegeweave.ai
 
+import io.github.hoford.siegeweave.sim.Activate
 import io.github.hoford.siegeweave.sim.Build
 import io.github.hoford.siegeweave.sim.Command
 import io.github.hoford.siegeweave.sim.Deploy
@@ -8,6 +9,7 @@ import io.github.hoford.siegeweave.sim.Fx
 import io.github.hoford.siegeweave.sim.Move
 import io.github.hoford.siegeweave.sim.Navigation
 import io.github.hoford.siegeweave.sim.Ore
+import io.github.hoford.siegeweave.sim.Power
 import io.github.hoford.siegeweave.sim.RivalProfile
 import io.github.hoford.siegeweave.sim.SetProduction
 import io.github.hoford.siegeweave.sim.Ship
@@ -36,7 +38,9 @@ class Commander(
     private val profile: RivalProfile,
     private val steerTicks: Int = if (seat == SimConfig.RIVAL_SEAT) skill.steerTicks else 4,
     private val startTick: Int = if (seat == SimConfig.RIVAL_SEAT) skill.startTicks else 0,
+    private val strategy: Strategy? = if (seat == SimConfig.RIVAL_SEAT) StrategicMemory() else null,
 ) {
+    private var tactics = Tactics()
     private val team = SimConfig.teamOf(seat)
     private val enemy = 1 - team
 
@@ -63,8 +67,14 @@ class Commander(
         if (sim.finished || sim.tick < startTick) return out
         val ship = sim.ships[seat]
         if (sim.tick >= nextThought) {
-            nextThought = sim.tick + skill.decisionTicks
+            // A third pilot can build while the others mine. Let the host AI react
+            // sooner without changing the shared economy or the opening grace period.
+            val hardTrio = seat == SimConfig.RIVAL_SEAT && sim.setup.players == 3 && skill.id == "hard"
+            val interval = if (hardTrio) maxOf(1, skill.decisionTicks * 4 / 5) else skill.decisionTicks
+            nextThought = sim.tick + interval
+            strategy?.let { tactics = it.choose(sim, team) }
             think(sim, ship)
+            if (ship.alive && sim.recharge(seat) == 0) usePower(sim)
         }
         if (!ship.alive) {
             plan = null
@@ -77,6 +87,40 @@ class Commander(
             pickupAfter = sim.tick + ORDER_TICKS
         }
         return out
+    }
+
+    /** Check once per tactical decision. React to visible formations, never hidden reserves. */
+    private fun usePower(sim: Simulation) {
+        var column = 0
+        var threat = 0
+        var wounded = 0
+        val u = sim.units
+        for (i in 0 until u.count) {
+            if (u.team[i] == team) {
+                column++
+                if (u.hp[i] < sim.catalog.units[u.type[i]].hp) wounded++
+            } else if (Fx.dist2(u.x[i] - sim.map.coreCenterX(team), u.y[i] - sim.map.coreCenterY(team)) <=
+                100L * Fx.ONE * Fx.ONE
+            ) {
+                threat++
+            }
+        }
+        val power =
+            when {
+                threat >= 4 && sim.remaining(team, Power.GRAVITY) == 0 -> Power.GRAVITY
+
+                column >= 3 && sim.remaining(
+                    team,
+                    Power.EMP,
+                ) == 0 && sim.structures.count { sim.empTarget(team, it) } >= 2 -> Power.EMP
+
+                wounded >= 2 && sim.remaining(team, Power.SHIELD) == 0 -> Power.SHIELD
+
+                column >= 7 && sim.remaining(team, Power.OVERDRIVE) == 0 -> Power.OVERDRIVE
+
+                else -> return
+            }
+        out += Activate(seat, power)
     }
 
     // ---- Flying -------------------------------------------------------------------------------------------
@@ -236,8 +280,9 @@ class Commander(
         // All in hundredths of a structure. Pressure is what can be seen marching or being made against it.
         val marching = (0 until sim.units.count).count { sim.units.team[it] == enemy }
         val factories = sim.structures.count { it.team == enemy && it.def.kind == StructureKind.FABRICATOR }
-        val wantGuns = (200 + minutes * 13 / 10 + factories * 110 + marching * 5) * profile.defense / 1000
-        val wantFactories = minOf(1000, (110 + minutes * 7 / 10) * profile.attack / 1000)
+        val wantGuns =
+            (200 + minutes * 13 / 10 + factories * 110 + marching * 5) * profile.defense / 1000 * tactics.guns / 100
+        val wantFactories = minOf(1000, (110 + minutes * 7 / 10) * profile.attack / 1000 * tactics.factories / 100)
         val wantRefineries = minOf(300, (100 + minutes / 4) * profile.economy / 1000)
 
         val full = mine.size >= skill.maxStructures
@@ -298,7 +343,9 @@ class Commander(
         }
         val wall = allowed.firstOrNull { sim.catalog.structures[it].kind == StructureKind.BARRIER }
         val walls = sim.structures.count { it.team == team && it.type == wall }
-        if (wall != null && skill.plansMazes && guns.size >= 3 && walls < guns.size * 2 && site(sim, wall) != null) {
+        if (wall != null && skill.plansMazes && guns.size >= 3 && walls < guns.size * 2 * tactics.walls / 100 &&
+            site(sim, wall) != null
+        ) {
             return Want(wall)
         }
         val ground = allowed.filter { targets(it) and Targets.GROUND != 0 }
@@ -499,7 +546,11 @@ class Commander(
             }
         val given = IntArray(weights.size)
         for (f in factories) {
-            val unit = weights.indices.maxBy { weights[it] * 1000 / (given[it] + 1) }
+            val unit =
+                weights.indices.maxBy {
+                    val bias = if (sim.catalog.units[it].air) tactics.air else 100
+                    weights[it] * bias * 10 / (given[it] + 1)
+                }
             given[unit]++
             // Changing over loses the work in hand, so let a nearly finished unit out first.
             val needed = sim.catalog.units[f.product].productionTicks * 1000
@@ -523,7 +574,7 @@ class Commander(
         ) {
             return
         }
-        if (strength < needed && sim.reserveTotal(team) < sim.rules.reserveCap) return
+        if (strength < needed * tactics.wave / 100 && sim.reserveTotal(team) < sim.rules.reserveCap) return
         var room = sim.rules.activeCap - sim.active(team)
         val counts =
             List(sim.catalog.units.size) { i -> minOf(sim.reserve(team, i), room).also { room -= it } }

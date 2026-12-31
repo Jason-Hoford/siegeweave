@@ -7,6 +7,19 @@ import kotlin.test.assertTrue
 
 class ProgressTest {
     @Test
+    fun playtestOpensEveryMissionWithoutGrantingWins() {
+        val progress = Progress(21, "2,1", unlockAll = true)
+        assertTrue((1..21).all(progress::unlocked))
+        assertFalse(progress.unlocked(22))
+        assertEquals(0, progress.won(21))
+        assertTrue(progress.record(17, 3))
+        val normal = Progress(21, progress.encode())
+        assertEquals(2, normal.won(1))
+        assertEquals(3, normal.won(17))
+        assertFalse(normal.unlocked(21))
+    }
+
+    @Test
     fun legacyStarsFollowTheMovedMaps() {
         val old = Progress(21, "1,1,2,2,1,3,2")
         val migrated = Progress(21, old.encode())

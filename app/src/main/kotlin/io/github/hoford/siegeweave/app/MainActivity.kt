@@ -45,7 +45,7 @@ class MainActivity : AndroidApplication() {
         val options =
             LaunchOptions(
                 mission = intent.getIntExtra("mission", 0),
-                unlockAll = intent.getBooleanExtra("unlock", false),
+                unlockAll = BuildConfig.OPEN_CAMPAIGN || intent.getBooleanExtra("unlock", false),
                 difficulty = intent.getStringExtra("difficulty") ?: "normal",
                 autoplay = intent.getBooleanExtra("autoplay", false),
                 speed = intent.getIntExtra("speed", 1),
@@ -90,12 +90,14 @@ class MainActivity : AndroidApplication() {
                 content.hash,
                 Build.MODEL.orEmpty(),
             )
-        val game = SiegeweaveGame(content, matchInsets, previewInsets, sprites, ui, identity, stage)
+        val records = if (BuildConfig.BUILD_TYPE == "forge") getExternalFilesDir("matches") else null
+        val game = SiegeweaveGame(content, matchInsets, previewInsets, sprites, ui, identity, stage, records)
         ui.game = game
         initialize(game, config)
         ui.attach()
         ui.start(options)
         pads = AndroidPad(this, ui)
+        ui.connections.pad = pads
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {
                 if (!ui.back()) finish()

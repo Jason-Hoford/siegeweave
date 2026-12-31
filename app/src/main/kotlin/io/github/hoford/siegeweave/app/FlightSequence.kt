@@ -129,6 +129,7 @@ internal class FlightSequence(
     private var sound: MediaPlayer? = null
     private var started = 0L
     private var won = false
+    private var draw = false
     private var time = 0f
     private var running = false
     private lateinit var panel: RcPanel
@@ -149,9 +150,17 @@ internal class FlightSequence(
         panel = results
         skip = shield
         tally = Tally(frame.names, frame.values)
-        won = frame.resultDocument == "results_won"
+        won = frame.won
+        draw = frame.resultDocument == "results_draw"
         landscape =
-            BitmapFactory.decodeResource(resources, if (won) R.drawable.flight_victory else R.drawable.flight_defeat)
+            BitmapFactory.decodeResource(
+                resources,
+                when {
+                    won -> R.drawable.flight_victory
+                    draw -> R.drawable.forge_valley
+                    else -> R.drawable.flight_defeat
+                },
+            )
         visibility = VISIBLE
         running = true
         skip.visibility = VISIBLE
@@ -217,27 +226,73 @@ internal class FlightSequence(
         c.restore()
     }
 
+    // A powerless ship rolls out of formation. Smoke stays at its emission point and rises.
+    private fun retreat(c: Canvas) {
+        val t = time.coerceAtMost(3f)
+        val label = if (draw) "STALEMATE" else "SIGNAL LOST"
+        if (!draw) {
+            for (i in 0..88) {
+                val birth = i * .025f
+                val age = t - birth
+                if (age !in 0f..1.2f) continue
+                val x = 150 + birth * 475 - age * 95
+                val y = 110 + birth * birth * 131 - age * (55 + i * 17 % 81)
+                pen.color = if (age < .16f) 0xffff803c.toInt() else 0xff343746.toInt()
+                pen.alpha = (170 * (1 - age / 1.2f)).toInt()
+                c.drawCircle(x, y, 12 + age * 49, pen)
+                pen.color = 0xffffac58.toInt()
+                pen.alpha = (235 * (1 - age / 1.2f)).toInt()
+                c.drawLine(x, y + age * 195, x - 12, y + age * 195 + 6, pen)
+            }
+            c.save()
+            c.translate(190 + t * 475, 110 + t * t * 131)
+            c.rotate(92 + t * 23 + t * t * 32)
+            area.set(-85f, -85f, 85f, 85f)
+            pen.color = Color.WHITE
+            c.drawBitmap(ship, null, area, pen)
+            c.restore()
+        }
+        pen.textAlign = Paint.Align.CENTER
+        pen.textSize = 58f
+        pen.letterSpacing = .12f
+        pen.color = if (draw) Color.WHITE else 0xffff9276.toInt()
+        pen.alpha = (255 * ((t - .85f) / .55f).coerceIn(0f, 1f)).toInt()
+        val center = if (draw) 720f else 385f
+        c.drawText(label, center, 385f, pen)
+        val span = 210 * ((t - .85f) / .75f).coerceIn(0f, 1f)
+        c.drawRect(center - span, 417f, center + span, 421f, pen)
+    }
+
     override fun onDraw(canvas: Canvas) {
         val art = landscape ?: return
         if (running) {
-            val seconds = (SystemClock.uptimeMillis() - started) / (if (won) 1000f else 400f)
+            val elapsed = (SystemClock.uptimeMillis() - started) / 1000f
+            val seconds = if (won || elapsed <= 3f) elapsed else 3f + (elapsed - 3f) * 2
             if (seconds >= 14f) finish() else update(seconds)
         }
         canvas.save()
         canvas.scale(width / 1440f, height / 720f)
+        if (!won) {
+            area.set(0f, 0f, 1440f, 720f)
+            pen.color = Color.WHITE
+            canvas.drawBitmap(art, null, area, pen)
+            val shade = (190 - 115 * ((time - 2.45f) / .55f).coerceIn(0f, 1f)).toInt()
+            canvas.drawARGB(shade, 13, 9, 23)
+            if (time < 2.45f) retreat(canvas)
+            canvas.restore()
+            return
+        }
         if (time < 2.45f) {
             canvas.drawColor(0x99041424.toInt())
             pen.color = Color.WHITE
             area.set(619f, 249f, 821f, 451f)
             canvas.drawBitmap(core, null, area, pen)
-            if (won) {
-                for (i in 0..2) {
-                    val y = 150f + i * 195
-                    craft(canvas, 114 + time * 55, y, .69f, 90f)
-                    val u = ((time - i * .08f) * 2.7f).coerceIn(0f, 1f)
-                    pen.color = Color.CYAN
-                    canvas.drawCircle(170 + 550 * u, y + (350 - y) * u, 12f, pen)
-                }
+            for (i in 0..2) {
+                val y = 150f + i * 195
+                craft(canvas, 114 + time * 55, y, .69f, 90f)
+                val u = ((time - i * .08f) * 2.7f).coerceIn(0f, 1f)
+                pen.color = Color.CYAN
+                canvas.drawCircle(170 + 550 * u, y + (350 - y) * u, 12f, pen)
             }
             val q = time - .55f
             if (q > 0) {
@@ -261,7 +316,7 @@ internal class FlightSequence(
         pen.color = Color.WHITE
         pen.alpha = (255 * (time - 1.83f) / .62f).toInt().coerceIn(0, 255)
         canvas.drawBitmap(art, null, area, pen)
-        if (won && time > 2.4f) {
+        if (time > 2.4f) {
             for (i in 0..2) {
                 val u = ((time - 1.85f - i * .18f) / 3.25f).coerceIn(0f, 1f)
                 val drift = (time - 5).coerceAtLeast(0f)
