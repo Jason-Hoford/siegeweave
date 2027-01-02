@@ -91,6 +91,7 @@ class MatchScreen(
     private val overlay = Overlay()
     private val projection = Matrix4()
     var largeStick = false
+    var hideStick = false
     var sensitive = false
     private var padMoving = false
 
@@ -318,7 +319,7 @@ class MatchScreen(
                 }
             }
         }
-        if (!preview && !watching && !twinPanels) touch.draw()
+        if (!preview && !watching && !twinPanels && !hideStick) touch.draw()
         batch.setColor(1f, 1f, 1f, 1f)
         batch.end()
         if (!preview && !paused && !sim.finished) logFrameRate(delta)

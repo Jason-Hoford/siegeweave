@@ -234,9 +234,8 @@ class GameUi(
     internal val connections: ConnectionPanel = ConnectionPanel(activity, connector, withBluetooth, ::watch) { endCoop() }
 
     private var shared = false
-    private val overlay = PlayOverlay(root) { dx, dy -> game { panSpectator(dx, dy) } }
+    private val overlay = PlayOverlay(root, docs) { dx, dy -> game { panSpectator(dx, dy) } }
     private var twoPads = false
-    private var partnerLabel = ""
     val sharedSession get() = shared && screen == Screen.MATCH
     val dualFlight get() = sharedFlight && twoPads
     fun viewerKey(move: Int) = overlay.key(move)
@@ -344,7 +343,7 @@ class GameUi(
                         it.advertise(server.port, 0) {}
                     }
                     refresh()
-                    if (!automatic) toast("Up to 3 viewers on this Wi-Fi can now watch. Use Join Game → Watch live.")
+                    if (!automatic) toast("Up to 3 viewers on this Wi-Fi can now watch. Choose Watch on the main menu.")
                 }
             }
         }
@@ -501,7 +500,6 @@ class GameUi(
     private fun startMatch() {
         screen = Screen.MATCH
         clearMatch()
-        partnerLabel = ""
         val request = MatchRequest(++matchId, mission, difficulty, autoplay, speed, shared)
         val paired = twoPads
         game {
@@ -512,8 +510,6 @@ class GameUi(
                     main.post {
                         if (matchId == request.id && sharedSession) {
                             overlay.cards(left, right, controls)
-                            partnerLabel = "P2    " + right.title + "    •    " + right.detail
-                            if (sharedFlight && !twoPads) status.text = partnerLabel
                         }
                     }
                 }
@@ -529,6 +525,7 @@ class GameUi(
         host: Boolean,
         tcpPort: Int = 0,
         tcpHost: String = "",
+        watchOnly: Boolean = false,
     ) {
         coopActive = true
         coopHost = host
@@ -551,7 +548,7 @@ class GameUi(
         if (tcpPort > 0) {
             if (host) connector.host(tcpPort) else connector.join(tcpPort, tcpHost)
         } else {
-            connections.open(host)
+            connections.open(host, watchOnly)
         }
     }
 
@@ -729,10 +726,12 @@ class GameUi(
     }
 
     private fun updatePadDisplay() {
-        if (full.documentName != "settings") return
-        full.set("pad", padDetected)
-        full.set("axisX", axisX * 100f)
-        full.set("axisY", axisY * 100f)
+        if (full.documentName == "title") full.set("pad", padDetected)
+        if (full.documentName == "settings") full.set("pad", padDetected)
+        if (full.documentName == "controller") {
+            full.set("axisX", axisX * 100f)
+            full.set("axisY", axisY * 100f)
+        }
     }
 
     fun padReading(
@@ -924,8 +923,8 @@ class GameUi(
             }
         }
         when (name) {
-            "host", "join" -> {
-                if (screen == Screen.TITLE) startCoop(name == "host")
+            "host", "join", "watch" -> {
+                if (screen == Screen.TITLE) startCoop(name == "host", watchOnly = name == "watch")
                 return
             }
 
@@ -1058,16 +1057,14 @@ class GameUi(
         val watching = screen == Screen.WATCH
         val room = hosting
         val showRoom = room != null && paused && !settingsOpen && guide == null && inMatch && result == null
-        overlay.panels(dualFlight)
+        overlay.panels(dualFlight, sharedFlight && !twoPads && padDetected, px(layout.topBar))
         if (watching) updateWatchStatus()
-        else visible(status, showRoom || (sharedFlight && !twoPads && padDetected))
+        else visible(status, showRoom)
         status.isClickable = watching
-        status.translationY = if (sharedFlight) px(layout.topBar).toFloat() else 0f
         main.removeCallbacks(roomStatus)
         val liveRoom = room != null && flying
-        visible(viewerCount, liveRoom && (room?.count ?: 0) > 0)
+        visible(viewerCount, liveRoom && room.count > 0)
         if (showRoom || liveRoom) roomStatus.run()
-        if (sharedFlight) status.text = partnerLabel
         root.keepScreenOn = watching || coopActive || (inMatch && !paused && result == null)
         hud.alpha = .78f
         bottom.alpha = .80f
@@ -1189,7 +1186,9 @@ class GameUi(
         visible(full, cover != null)
         if (cover != null) docs.show(full, cover)
         when (cover) {
+            "title" -> updatePadDisplay()
             "controller" -> {
+                updatePadDisplay()
                 full.set("mapping", selectedButton != null)
                 full.set("calibrating", calibrating)
                 full.set("normal", !calibrating && selectedButton == null)
@@ -1344,7 +1343,8 @@ class GameUi(
         val sound = setting("sound")
         val large = setting("largeStick")
         val sensitive = setting("sensitive")
-        game { applySettings(fps, particles, sound, large, sensitive) }
+        val hideStick = setting("hideStick")
+        game { applySettings(fps, particles, sound, large, sensitive, hideStick) }
     }
 
     private inline fun game(crossinline call: SiegeweaveGame.() -> Unit) {

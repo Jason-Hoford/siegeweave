@@ -14,7 +14,7 @@ During flight, click L3 to open Powers. Flick the right stick sideways, use LB/R
 
 This build adapts [hoford’s controller implementation](https://github.com/hoford/siegeweave/commit/0df95c7c2a6f985fafb2a1de9da12f2d7a7e47cb) to the Forge 4 campaign and controls.
 
-Pair a Bluetooth gamepad in Android Settings or connect a supported USB controller using a data cable and a USB host adapter. Host Game and Join Game connect two phones, not controllers.
+Pair a Bluetooth gamepad in Android Settings or connect a supported USB controller using a data cable and a USB host adapter. Host and Join connect two phones, not controllers.
 
 Move either stick on the title screen. A cyan ring should appear. Aim it at Play Solo and press A or Cross. In a mission, the left stick flies and the right stick controls the cursor. Aim at a building button and press A, then aim at a tile and press A again. Touch gestures remain available.
 

@@ -2,11 +2,15 @@
 
 ## Two pilots on one device
 
-Choose **2 ON DEVICE** on the title screen. Pick a mission and difficulty, then start. The battlefield fills the display behind the translucent controls. The camera follows the midpoint between pilots and pulls back if needed to keep both in frame. Hold View / Select on either gamepad or rest two fingers on the field for a temporary overview. Release to zoom back in. Both pilots share Flux, reserves and a core. Each has a ship and a separate 90-second power charge. The rival uses the same two-player settings as network co-op.
+Choose **TWO PILOTS** on the title screen. Pick a mission and difficulty, then start. The battlefield fills the display behind the translucent controls. The camera follows the midpoint between pilots and pulls back if needed to keep both in frame. Hold View / Select on either gamepad or rest two fingers on the field for a temporary overview. Release to zoom back in. Both pilots share Flux, reserves and a core. Each has a ship and a separate 90-second power charge. The rival uses the same two-player settings as network co-op.
 
 Pair two gamepads before starting, or use touch for P1 and a single gamepad for P2. Android determines the order of detected controllers. The cyan ring with one tick marks P1. The gold ring with two ticks marks P2. Move each stick briefly to see which ship is yours.
 
 ![Shared map with separate pilot controls](forge/shared-flight.png)
+
+Each pilot sees their selected building, unit or power with its picture, name and role. The panel also shows building cost, power readiness or deployment percentage. With touch and a gamepad, the gamepad selection sits above the touch controls.
+
+**Settings → Flight controls → Hide joystick** hides the left thumb indicator. Drag on the left to fly as usual. The choice is saved on this device. Switch it off to restore the indicator.
 
 Both controllers start in Flight. Your panel shows your own choices and shortcuts. You can fly with a menu open. Deploying, activating a power or confirming production returns you to Flight. Build stays open for repeated placement. B cancels the current menu. With one pad, P1 keeps the touchscreen controls and P2 uses the controller. The table shows default gamepad mappings.
 
@@ -26,7 +30,7 @@ Both controllers start in Flight. Your panel shows your own choices and shortcut
 
 1. Install the same build on the host and each viewing device. Connect them to the same trusted private Wi-Fi.
 2. Check **Wi-Fi viewers** in the briefing or host lobby. It starts on and remembers your opt-out. Switch it off on untrusted networks. The live count appears when the first viewer joins. Pause to see the room address or stop sharing.
-3. On the viewing device choose **Join Game → Watch live / Spectator**. Pick the advertised room. If discovery fails, enter the host's address and port with the address keypad.
+3. On the viewing device choose **WATCH**. Pick the advertised room. If discovery fails, enter the host's address and port with the address keypad.
 4. The viewer starts in Fill with no controls over live play. Drag to inspect the cropped edges. Tap the field or press OK to show the score and camera bar for four seconds. Select Fill to recenter, Full map to see all edges at once, or a pilot to follow. Use left and right, then OK. Back shows or hides the controls. Select Leave to exit. If the stream drops, choose Retry or Leave.
 
 ![Live camera with controls hidden](forge/quiet-view.png)

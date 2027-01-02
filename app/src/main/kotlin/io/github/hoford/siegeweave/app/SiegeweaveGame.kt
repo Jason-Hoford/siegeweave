@@ -181,6 +181,7 @@ class SiegeweaveGame(
     private var match: Match? = null
     private var showFps = false
     private var largeStick = false
+    private var hideStick = false
     private var sensitive = false
     private var previewMission = 0
     private var particles = true
@@ -277,6 +278,7 @@ class SiegeweaveGame(
         screen.characters = stage
         screen.particles = particles
         screen.largeStick = largeStick
+        screen.hideStick = hideStick
         screen.sensitive = sensitive
         val input = MatchUiInput(content.catalog.units.size)
         input.hasNext = request.mission < content.missions.size
@@ -567,7 +569,10 @@ class SiegeweaveGame(
         sound: Boolean,
         largeStick: Boolean,
         sensitive: Boolean,
+        hideStick: Boolean,
     ) {
+        this.hideStick = hideStick
+        match?.screen?.hideStick = hideStick
         this.largeStick = largeStick
         this.sensitive = sensitive
         match?.screen?.largeStick = largeStick

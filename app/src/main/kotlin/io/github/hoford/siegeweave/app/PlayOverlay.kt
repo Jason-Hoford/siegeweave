@@ -1,5 +1,7 @@
 package io.github.hoford.siegeweave.app
 
+import io.github.hoford.siegeweave.uirc.RcDocuments
+import io.github.hoford.siegeweave.uirc.RcPanel
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -11,7 +13,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /** Android views for local controller feedback and TV remote navigation. No simulation authority. */
-internal class PlayOverlay(private val root: FrameLayout, private val pan: (Float, Float) -> Unit) {
+internal class PlayOverlay(private val root: FrameLayout, private val docs: RcDocuments, private val pan: (Float, Float) -> Unit) {
     private val density = root.resources.displayMetrics.density
     private fun dp(n: Int) = (density * n).toInt()
     private val cyan = 0xff64eaff.toInt()
@@ -32,38 +34,60 @@ internal class PlayOverlay(private val root: FrameLayout, private val pan: (Floa
         includeFontPadding = false
     }
 
+    private val art = List(2) { RcPanel(root.context) { _, _ -> } }
+    private val lines = listOf(cyan, gold).map { color ->
+        listOf(11, 14, 11, 11).mapIndexed { j, size ->
+            label(size.toFloat(), if (j == 0 || j == 2) color else paper).apply {
+                maxLines = if (j == 3) 2 else 1
+                setAutoSizeTextTypeUniformWithConfiguration(8, size, 1, 1)
+            }
+        }
+    }
     private val rails = listOf(cyan, gold).mapIndexed { i, color ->
         LinearLayout(root.context).apply {
             visibility = View.GONE
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            background = surface(0xa0081727.toInt(), color)
+            background = surface(0xba081727.toInt(), color)
             val edge = if (i == 0) Gravity.LEFT else Gravity.RIGHT
-            root.addView(this, FrameLayout.LayoutParams(dp(162), dp(88), edge or Gravity.BOTTOM).apply {
+            root.addView(this, FrameLayout.LayoutParams(dp(182), dp(92), edge or Gravity.BOTTOM).apply {
                 setMargins(dp(6), 0, dp(6), dp(8))
             })
-            setPadding(dp(5), dp(4), dp(5), dp(4))
-            for (j in 0..2) {
-                val size = if (j == 1) 14 else 11
-                val line = label(size.toFloat(), if (j == 0) color else paper)
-                line.setAutoSizeTextTypeUniformWithConfiguration(8, size, 1, 1)
-                line.maxLines = if (j == 2) 2 else 1
-                addView(line, LinearLayout.LayoutParams(-1, 0, listOf(1f, 1.3f, 1.9f)[j]))
+            setPadding(dp(6), dp(3), dp(6), dp(3))
+            val upper = LinearLayout(root.context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(art[i], LinearLayout.LayoutParams(dp(36), dp(36)))
+                val names = LinearLayout(root.context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    for (j in 0..2) addView(lines[i][j], LinearLayout.LayoutParams(-1, 0, if (j == 1) 1.3f else 1f))
+                }
+                addView(names, LinearLayout.LayoutParams(0, -1, 1f))
             }
+            addView(upper, LinearLayout.LayoutParams(-1, 0, 1.6f))
+            addView(lines[i][3], LinearLayout.LayoutParams(-1, 0, 1f))
         }
     }
 
     init {
         root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             for (rail in rails) {
-                val width = (root.width * .28f).toInt().coerceAtMost(dp(174))
+                val width = (root.width * .28f).toInt().coerceAtMost(dp(186))
                 if (width > 0 && rail.layoutParams.width != width) rail.layoutParams = rail.layoutParams.apply { this.width = width }
             }
         }
     }
 
-    fun panels(enabled: Boolean) {
-        for (rail in rails) rail.visibility = if (enabled) View.VISIBLE else View.GONE
+    fun panels(enabled: Boolean, mixed: Boolean = false, hudHeight: Int = 0) {
+        rails[0].visibility = if (enabled) View.VISIBLE else View.GONE
+        val partner = rails[1]
+        val params = partner.layoutParams as FrameLayout.LayoutParams
+        val edge = Gravity.RIGHT or (if (mixed) Gravity.TOP else Gravity.BOTTOM)
+        if (params.gravity != edge) {
+            params.gravity = edge
+            params.topMargin = if (mixed) hudHeight + dp(6) else 0
+            partner.layoutParams = params
+        }
+        partner.visibility = if (enabled || mixed) View.VISIBLE else View.GONE
     }
 
     fun cards(left: PilotCard, right: PilotCard, settings: ControllerSettings) {
@@ -77,15 +101,23 @@ internal class PlayOverlay(private val root: FrameLayout, private val pan: (Floa
                     else -> line
                 }
             }
+            val image = "pilot_" + card.icon
+            docs.show(art[i], if (docs.has(image)) image else "pilot_flight")
+            art[i].contentDescription = card.title
             val heading = "P${i + 1}    /    ${card.mode}"
-            val title = if (flight) card.detail else "${card.title}   ·   ${card.detail}"
+            val title = if (card.mode == "ARMY") "Deploy ${card.title}" else card.title
+            val detail = when {
+                card.role.isEmpty() || card.detail.length > 12 -> card.detail
+                card.detail == "Production" -> card.role
+                else -> "${card.role}   ·   ${card.detail}"
+            }
             val steps = if (flight) {
                 prompt.lines().chunked(2).joinToString("\n") { it.joinToString("      ") }
             } else {
                 "L1   ‹   ›   R1\n$prompt      ${key(PadAction.BACK)}   Back"
             }
-            listOf(heading, title, steps).forEachIndexed { j, text ->
-                (rails[i].getChildAt(j) as TextView).text = text
+            listOf(heading, title, detail, steps).forEachIndexed { j, text ->
+                if (lines[i][j].text != text) lines[i][j].text = text
             }
         }
     }

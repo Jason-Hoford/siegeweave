@@ -13,7 +13,25 @@ import io.github.hoford.siegeweave.uirc.MatchAction
 import io.github.hoford.siegeweave.uirc.MatchActions
 import io.github.hoford.siegeweave.uirc.MatchUiInput
 
-internal data class PilotCard(val mode: String, val title: String, val detail: String, val prompt: String)
+internal data class PilotCard(
+    val mode: String,
+    val title: String,
+    val detail: String,
+    val prompt: String,
+    val icon: String = "flight",
+    val role: String = "",
+)
+
+private val roles = mapOf(
+    "barrier" to "Blocks paths", "sentinel" to "Ground guard", "scatter" to "Splash damage",
+    "lance" to "Long range", "drag_field" to "Slows enemies", "interceptor" to "Anti-air",
+    "fabricator" to "Trains troops", "refinery" to "Makes Flux", "skimmer" to "Fast attacker",
+    "breaker" to "Wall breaker", "wisp" to "Flying attacker", "disruptor" to "Jams turrets",
+    "aegis" to "Shields allies", "dart" to "Fast runner", "bulwark" to "Heavy armor",
+    "drone" to "Repairs allies", "ember" to "Bomber",
+    "overdrive" to "+30% speed", "shield" to "30% less harm",
+    "gravity" to "Slows enemies", "emp" to "Jams turrets",
+)
 
 /** One per gamepad. Only commands and the team economy are shared. */
 internal class SharedPilot(private val runner: MatchRunner, private val seat: Int) {
@@ -58,17 +76,17 @@ internal class SharedPilot(private val runner: MatchRunner, private val seat: In
         }
         if (mode == Mode.FACTORY && sim.structure(input.factory) == null) reset()
         val cooldown = (sim.recharge(seat) + SimConfig.TICK_HZ - 1) / SimConfig.TICK_HZ
-        fun panel(title: String, detail: String, prompt: String) =
-            PilotCard(mode.name, title, if (sim.tick < until) note else detail, prompt)
+        fun panel(title: String, detail: String, prompt: String, icon: String = "flight") =
+            PilotCard(mode.name, title, if (sim.tick < until) note else detail, prompt, icon, roles[icon].orEmpty())
         return when (mode) {
             Mode.FLIGHT -> panel("Flying", "L1 / R1   Build", "X   Army\nY   Interact\nL3   Powers\nL2   Upgrade")
             Mode.BUILD -> {
                 val def = sim.catalog.structures[options[slot]]
-                panel(def.name, "${def.tiers[0].cost} flux", "R2   Build")
+                panel(def.name, "${def.tiers[0].cost} flux", "R2   Build", def.id)
             }
-            Mode.ARMY -> panel("${input.share}%", "Of reserve", "X   Deploy")
-            Mode.POWERS -> panel(Power.entries[power].name, if (cooldown > 0) "${cooldown}s" else "Ready", "R3   Activate")
-            Mode.FACTORY -> panel(sim.catalog.units[input.draft].name, "Production", "Y   Confirm")
+            Mode.ARMY -> panel("${input.share}%", "Of reserve", "X   Deploy", "ic_launch")
+            Mode.POWERS -> panel(Power.entries[power].name, if (cooldown > 0) "${cooldown}s" else "Ready", "R3   Activate", Power.entries[power].name.lowercase())
+            Mode.FACTORY -> sim.catalog.units[input.draft].let { panel(it.name, "Production", "Y   Confirm", it.id) }
         }
     }
 
