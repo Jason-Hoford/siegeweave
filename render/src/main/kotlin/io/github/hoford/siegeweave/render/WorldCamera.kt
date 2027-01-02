@@ -37,6 +37,32 @@ class WorldCamera(
     val fitPixelsPerTile: Float
         get() = minOf((screenWidth - leftInset - rightInset) / mapWidth, (screenHeight - topInset - bottomInset) / mapHeight)
 
+    /** Fill the viewport without stretching tiles. The outer walls may lie beyond the display. */
+    val fillPixelsPerTile: Float
+        get() = maxOf((screenWidth - leftInset - rightInset) / mapWidth, (screenHeight - topInset - bottomInset) / mapHeight)
+
+    fun fill(scale: Float = 1f) {
+        pixelsPerTile = fillPixelsPerTile * scale
+        clamp()
+    }
+
+    /** Keep both pilot rings visible. Zoom out immediately when necessary, ease back in. */
+    fun framePair(x1: Float, y1: Float, x2: Float, y2: Float, delta: Float) {
+        val spanX = kotlin.math.abs(x2 - x1) + 3f
+        val spanY = kotlin.math.abs(y2 - y1) + 3f
+        val target = minOf(fillPixelsPerTile, screenWidth / spanX, screenHeight / spanY)
+        val blend = (delta * 5f).coerceIn(0f, 1f)
+        pixelsPerTile = minOf(target, pixelsPerTile + (target - pixelsPerTile) * blend)
+        clamp()
+        val midX = (x1 + x2) * .5f
+        val midY = (y1 + y2) * .5f
+        val roomX = ((screenWidth / pixelsPerTile - spanX) * .5f).coerceAtLeast(0f)
+        val roomY = ((screenHeight / pixelsPerTile - spanY) * .5f).coerceAtLeast(0f)
+        centerX = (centerX + (midX - centerX) * blend).coerceIn(midX - roomX, midX + roomX)
+        centerY = (centerY + (midY - centerY) * blend).coerceIn(midY - roomY, midY + roomY)
+        clamp()
+    }
+
     /** Sets the screen size and the panels the map should stay clear of, keeping the view where it was. */
     fun resize(
         width: Float,

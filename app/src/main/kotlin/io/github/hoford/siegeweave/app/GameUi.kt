@@ -234,7 +234,7 @@ class GameUi(
     internal val connections: ConnectionPanel = ConnectionPanel(activity, connector, withBluetooth, ::watch) { endCoop() }
 
     private var shared = false
-    private val overlay = PlayOverlay(root, px(layout.topBar))
+    private val overlay = PlayOverlay(root) { dx, dy -> game { panSpectator(dx, dy) } }
     private var twoPads = false
     private var partnerLabel = ""
     val sharedSession get() = shared && screen == Screen.MATCH
@@ -261,7 +261,7 @@ class GameUi(
     private var generation = 0
     private val status = TextView(activity).apply {
         setTextColor(0xff91f9e2.toInt())
-        setBackgroundColor(0xe5091624.toInt())
+        setBackgroundColor(0x97091624.toInt())
         textSize = 13f
         gravity = Gravity.CENTER
         visibility = View.GONE
@@ -282,6 +282,7 @@ class GameUi(
     private val roomStatus = object : Runnable {
         override fun run() {
             val room = hosting ?: return
+            visible(viewerCount, flying && room.count > 0)
             viewerCount.text = "LIVE   ${room.count}/3"
             if (paused) status.text = "Wi-Fi viewers ${room.count}/3    •    ${room.address}:${room.port}"
             main.postDelayed(this, 1000L)
@@ -349,6 +350,10 @@ class GameUi(
         }
     }
 
+    private fun updateWatchStatus() {
+        visible(status, overlay.controlsVisible || !status.text.startsWith("LIVE"))
+    }
+
     private fun watch(endpoint: InetSocketAddress) {
         endCoop()
         stopSharing()
@@ -356,12 +361,13 @@ class GameUi(
         screen = Screen.WATCH
         val feed = SpectatorFeed()
         audience = feed
+        overlay.onChrome = { if (watchingMatch) updateWatchStatus() }
         status.text = "Connecting…"
         var terminal = false
         fun options(players: Int, ended: Boolean) {
             terminal = ended
             overlay.watch(players, ended) { index ->
-                if (index == -2) showTitle()
+                if (index == -3) showTitle()
                 else if (ended) watch(endpoint)
                 else game { followPilot(index) }
             }
@@ -382,6 +388,7 @@ class GameUi(
                                     main.post {
                                         if (ticket != generation || terminal) return@post
                                         status.text = text
+                                        updateWatchStatus()
                                         if (text.startsWith("ALLIES WON") || text.startsWith("RIVALS WON") ||
                                             text.startsWith("DRAW") || text.startsWith("DISCONNECTED")
                                         ) options(0, true)
@@ -698,7 +705,9 @@ class GameUi(
                 refresh()
             }
         }
+        val changed = padDetected != connected
         padDetected = connected
+        if (changed && sharedSession) refresh()
         updateShortcuts()
         updatePadDisplay()
     }
@@ -742,6 +751,8 @@ class GameUi(
         x: Float,
         y: Float,
     ) = game { padMove(x, y) }
+
+    fun holdMap(player: Int, held: Boolean) = game { overview(player, held) }
 
     fun zoom(factor: Float) = game { padZoom(factor) }
 
@@ -1048,15 +1059,22 @@ class GameUi(
         val room = hosting
         val showRoom = room != null && paused && !settingsOpen && guide == null && inMatch && result == null
         overlay.panels(dualFlight)
-        visible(status, watching || showRoom || (sharedFlight && !twoPads))
+        if (watching) updateWatchStatus()
+        else visible(status, showRoom || (sharedFlight && !twoPads && padDetected))
         status.isClickable = watching
         status.translationY = if (sharedFlight) px(layout.topBar).toFloat() else 0f
         main.removeCallbacks(roomStatus)
         val liveRoom = room != null && flying
-        visible(viewerCount, liveRoom)
+        visible(viewerCount, liveRoom && (room?.count ?: 0) > 0)
         if (showRoom || liveRoom) roomStatus.run()
         if (sharedFlight) status.text = partnerLabel
         root.keepScreenOn = watching || coopActive || (inMatch && !paused && result == null)
+        hud.alpha = .78f
+        bottom.alpha = .80f
+        launch.alpha = .76f
+        powers.alpha = .76f
+        context.alpha = .8f
+        buildShortcut.alpha = .8f
         visible(hud, inMatch)
         visible(launch, inMatch && result == null && !(sharedSession && twoPads))
         visible(powers, flying && !dualFlight)
@@ -1234,7 +1252,7 @@ class GameUi(
             updateShortcuts()
         }
         // Some refusals cannot be caused by a player and have no words.
-        val pad = padDetected || frame.values[frame.names.indexOf("padActive")] > 0f
+        val pad = !sharedSession && (padDetected || frame.values[frame.names.indexOf("padActive")] > 0f)
         val words =
             when {
                 choosingPower -> "pad_powers"

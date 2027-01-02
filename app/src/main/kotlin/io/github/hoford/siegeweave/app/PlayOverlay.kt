@@ -3,13 +3,15 @@ package io.github.hoford.siegeweave.app
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.GestureDetector
+import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 
 /** Android views for local controller feedback and TV remote navigation. No simulation authority. */
-internal class PlayOverlay(private val root: FrameLayout, private val hudHeight: Int) {
+internal class PlayOverlay(private val root: FrameLayout, private val pan: (Float, Float) -> Unit) {
     private val density = root.resources.displayMetrics.density
     private fun dp(n: Int) = (density * n).toInt()
     private val cyan = 0xff64eaff.toInt()
@@ -35,18 +37,18 @@ internal class PlayOverlay(private val root: FrameLayout, private val hudHeight:
             visibility = View.GONE
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            background = surface(ink, color)
+            background = surface(0xa0081727.toInt(), color)
             val edge = if (i == 0) Gravity.LEFT else Gravity.RIGHT
-            root.addView(this, FrameLayout.LayoutParams(dp(90), -1, edge).apply {
-                setMargins(dp(4), hudHeight + dp(8), dp(4), dp(8))
+            root.addView(this, FrameLayout.LayoutParams(dp(162), dp(88), edge or Gravity.BOTTOM).apply {
+                setMargins(dp(6), 0, dp(6), dp(8))
             })
-            for (j in 0..4) {
-                val line = label(listOf(13f, 10f, 15f, 11f, 11f)[j], if (j % 2 == 0) color else paper)
-                if (j == 0) line.text = "P${i + 1}"
-                line.setAutoSizeTextTypeUniformWithConfiguration(7, listOf(14, 11, 16, 12, 12)[j], 1, 1)
-                line.setPadding(dp(3), 0, dp(3), 0)
-                line.maxLines = if (j == 4) 5 else 2
-                addView(line, LinearLayout.LayoutParams(-1, 0, listOf(1f, 1f, 1.5f, 1.5f, 3f)[j]))
+            setPadding(dp(5), dp(4), dp(5), dp(4))
+            for (j in 0..2) {
+                val size = if (j == 1) 14 else 11
+                val line = label(size.toFloat(), if (j == 0) color else paper)
+                line.setAutoSizeTextTypeUniformWithConfiguration(8, size, 1, 1)
+                line.maxLines = if (j == 2) 2 else 1
+                addView(line, LinearLayout.LayoutParams(-1, 0, listOf(1f, 1.3f, 1.9f)[j]))
             }
         }
     }
@@ -54,7 +56,7 @@ internal class PlayOverlay(private val root: FrameLayout, private val hudHeight:
     init {
         root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             for (rail in rails) {
-                val width = (root.width * .14f).toInt() - dp(8)
+                val width = (root.width * .28f).toInt().coerceAtMost(dp(174))
                 if (width > 0 && rail.layoutParams.width != width) rail.layoutParams = rail.layoutParams.apply { this.width = width }
             }
         }
@@ -75,35 +77,61 @@ internal class PlayOverlay(private val root: FrameLayout, private val hudHeight:
                     else -> line
                 }
             }
-            val steps = if (flight) prompt else "L1  ‹    ›  R1\n\n$prompt\n${key(PadAction.BACK)}   Back"
-            listOf(card.mode, card.title, card.detail, steps).forEachIndexed { j, text ->
-                (rails[i].getChildAt(j + 1) as TextView).text = text
+            val heading = "P${i + 1}    /    ${card.mode}"
+            val title = if (flight) card.detail else "${card.title}   ·   ${card.detail}"
+            val steps = if (flight) {
+                prompt.lines().chunked(2).joinToString("\n") { it.joinToString("      ") }
+            } else {
+                "L1   ‹   ›   R1\n$prompt      ${key(PadAction.BACK)}   Back"
+            }
+            listOf(heading, title, steps).forEachIndexed { j, text ->
+                (rails[i].getChildAt(j) as TextView).text = text
             }
         }
     }
 
+    var onChrome: (Boolean) -> Unit = {}
+    var controlsVisible = false
+        private set
+
+    private val gestures = GestureDetector(root.context, object : GestureDetector.SimpleOnGestureListener() {
+        override fun onDown(e: MotionEvent) = true
+
+        override fun onSingleTapUp(e: MotionEvent): Boolean {
+            viewer.performClick()
+            return true
+        }
+
+        override fun onScroll(start: MotionEvent?, e: MotionEvent, dx: Float, dy: Float): Boolean {
+            if (!ended) {
+                current = 0
+                focus = 0
+                if (controlsVisible) hide.run()
+                pan(-dx, -dy)
+            }
+            return true
+        }
+    })
+
     private val viewer: FrameLayout = FrameLayout(root.context).apply {
         visibility = View.GONE
         root.addView(this, FrameLayout.LayoutParams(-1, -1))
-        setOnClickListener { if (bar.visibility == View.VISIBLE && !ended) hide.run() else reveal() }
+        setOnTouchListener { _, event -> gestures.onTouchEvent(event) }
+        setOnClickListener { if (controlsVisible && !ended) hide.run() else reveal() }
     }
     private val bar: LinearLayout = LinearLayout(root.context).apply {
-        background = surface(ink, 0xff476782.toInt())
+        background = surface(0xc0081727.toInt(), 0xff476782.toInt())
         gravity = Gravity.CENTER
         visibility = View.GONE
         viewer.addView(this, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             bottomMargin = dp(14)
         })
     }
-    private val tip = label(12f, paper).apply {
-        text = "Tap or press OK for camera and exit"
-        setPadding(dp(12), dp(7), dp(12), dp(7))
-        background = surface(ink, cyan)
-        viewer.addView(this, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-            bottomMargin = dp(18)
-        })
+    private val hide: Runnable = Runnable {
+        bar.visibility = View.GONE
+        controlsVisible = false
+        onChrome(false)
     }
-    private val hide: Runnable = Runnable { bar.visibility = View.GONE; tip.visibility = View.GONE }
     private var ended = false
     private var focus = 0
     private var current = 0
@@ -116,34 +144,40 @@ internal class PlayOverlay(private val root: FrameLayout, private val hudHeight:
         focus = 0
         viewer.visibility = View.VISIBLE
         bar.removeAllViews()
-        val items = if (terminal) listOf("Retry", "Leave") else listOf("Full map") + (1..players).map { "P$it" } + "Leave"
+        val items = if (terminal) listOf("Retry", "Leave") else listOf("Fill", "Full map") + (1..players).map { "P$it" } + "Leave"
         items.forEachIndexed { index, name ->
             val button = label(14f, paper).apply {
+                setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, 1)
+                maxLines = 1
                 text = name
                 setOnClickListener { focus = index; activate() }
             }
-            bar.addView(button, LinearLayout.LayoutParams(dp(76), dp(44)).apply { setMargins(dp(3), dp(5), dp(3), dp(5)) })
+            val slot = (root.resources.displayMetrics.widthPixels - dp(24)) / items.size
+            bar.addView(button, LinearLayout.LayoutParams(minOf(dp(76), slot - dp(6)), dp(44)).apply {
+                setMargins(dp(3), dp(5), dp(3), dp(5))
+            })
         }
         root.removeCallbacks(hide)
-        if (terminal) reveal() else {
-            bar.visibility = View.GONE
-            tip.visibility = View.VISIBLE
-            root.postDelayed(hide, 4200)
-        }
+        if (terminal) reveal() else hide.run()
     }
 
     fun clear() {
         root.removeCallbacks(hide)
+        hide.run()
         viewer.visibility = View.GONE
         panels(false)
         choose = {}
     }
 
     private fun activate() {
-        if (focus == bar.childCount - 1) return choose(-2)
+        if (focus == bar.childCount - 1) return choose(-3)
         current = focus
         hide.run()
-        choose(current - 1)
+        choose(when (current) {
+            0 -> -1
+            1 -> -2
+            else -> current - 2
+        })
     }
 
     fun key(direction: Int) {
@@ -160,7 +194,8 @@ internal class PlayOverlay(private val root: FrameLayout, private val hudHeight:
     }
 
     private fun reveal() {
-        tip.visibility = View.GONE
+        controlsVisible = true
+        onChrome(true)
         bar.visibility = View.VISIBLE
         for (i in 0 until bar.childCount) {
             val button = bar.getChildAt(i) as TextView

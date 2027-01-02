@@ -353,6 +353,12 @@ internal class AndroidPad(
                 KeyEvent.KEYCODE_DPAD_DOWN -> PadAxes.DOWN
                 else -> 0
             }
+        if (code == KeyEvent.KEYCODE_BUTTON_SELECT && ui.sharedSession &&
+            (event.deviceId == primaryId || event.deviceId == partnerId)
+        ) {
+            ui.holdMap(if (event.deviceId == partnerId) 1 else 0, ui.sharedFlight && event.action == KeyEvent.ACTION_DOWN)
+            return true
+        }
         if (partner(event.deviceId)) return partnerButton(event, direction)
         if (ui.sharedFlight && event.deviceId != primaryId && event.isFromSource(InputDevice.SOURCE_GAMEPAD)) return true
         if (ui.dualFlight && event.deviceId == primaryId) {
@@ -449,7 +455,11 @@ internal class AndroidPad(
         root.removeCallbacks(move)
         root.removeCallbacks(hide)
         zooming = false
-        if (ui.sharedFlight) ui.secondMove(0f, 0f)
+        if (ui.sharedSession) {
+            ui.holdMap(0, false)
+            ui.holdMap(1, false)
+            ui.secondMove(0f, 0f)
+        }
         otherAxes.clear()
         otherBuild.reset()
         otherUpgrade.reset()

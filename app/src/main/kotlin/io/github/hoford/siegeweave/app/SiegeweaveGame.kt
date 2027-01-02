@@ -363,6 +363,10 @@ class SiegeweaveGame(
         match?.screen?.padMove(x, y)
     }
 
+    fun overview(player: Int, held: Boolean) {
+        match?.screen?.holdOverview(player, held)
+    }
+
     fun padZoom(factor: Float) {
         match?.screen?.padZoom(factor)
     }
@@ -593,6 +597,10 @@ class SiegeweaveGame(
 
     fun primaryAction(action: String) {
         if (match?.screen?.paused == false) first?.action(action)
+    }
+
+    fun panSpectator(dx: Float, dy: Float) {
+        (screen as? MatchScreen)?.panViewer(dx, dy)
     }
 
     fun followPilot(index: Int) {

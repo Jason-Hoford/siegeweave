@@ -2,7 +2,7 @@
 
 ## Two pilots on one device
 
-Choose **2 ON DEVICE** on the title screen. Pick a mission and difficulty, then start. The camera fits the whole map and stays fixed. Both pilots share Flux, reserves and a core. Each has a ship and a separate 90-second power charge. The rival uses the same two-player settings as network co-op.
+Choose **2 ON DEVICE** on the title screen. Pick a mission and difficulty, then start. The battlefield fills the display behind the translucent controls. The camera follows the midpoint between pilots and pulls back if needed to keep both in frame. Hold View / Select on either gamepad or rest two fingers on the field for a temporary overview. Release to zoom back in. Both pilots share Flux, reserves and a core. Each has a ship and a separate 90-second power charge. The rival uses the same two-player settings as network co-op.
 
 Pair two gamepads before starting, or use touch for P1 and a single gamepad for P2. Android determines the order of detected controllers. The cyan ring with one tick marks P1. The gold ring with two ticks marks P2. Move each stick briefly to see which ship is yours.
 
@@ -25,9 +25,11 @@ Both controllers start in Flight. Your panel shows your own choices and shortcut
 ## Watch from a big screen
 
 1. Install the same build on the host and each viewing device. Connect them to the same trusted private Wi-Fi.
-2. Check **Wi-Fi viewers** in the briefing or host lobby. It starts on and remembers your opt-out. Switch it off on untrusted networks. During a match, the host sees the live count. Pause to see the room address or stop sharing.
+2. Check **Wi-Fi viewers** in the briefing or host lobby. It starts on and remembers your opt-out. Switch it off on untrusted networks. The live count appears when the first viewer joins. Pause to see the room address or stop sharing.
 3. On the viewing device choose **Join Game → Watch live / Spectator**. Pick the advertised room. If discovery fails, enter the host's address and port with the address keypad.
-4. Tap the field or press OK to reveal the viewer controls. Select Full map or a pilot to follow. Use left and right, then OK. Back shows or hides the controls. Select Leave to exit. If the stream drops, choose Retry or Leave.
+4. The viewer starts in Fill with no controls over live play. Drag to inspect the cropped edges. Tap the field or press OK to show the score and camera bar for four seconds. Select Fill to recenter, Full map to see all edges at once, or a pilot to follow. Use left and right, then OK. Back shows or hides the controls. Select Leave to exit. If the stream drops, choose Retry or Leave.
+
+![Live camera with controls hidden](forge/quiet-view.png)
 
 ![Viewer controls](forge/viewer-controls.png)
 

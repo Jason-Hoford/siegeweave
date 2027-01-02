@@ -8,7 +8,7 @@ In Host and Join, push against the top or bottom edge to scroll the list. Choose
 
 During play, fly with the left stick and aim the cursor with the right. Hold the assigned Select button while moving the cursor to drag the map or draw a battle plan. Start a map drag away from the flight stick area with no structure selected. Hold View/Select and move the right stick vertically to zoom. Use Menu/Options to pause and return to menu controls.
 
-During flight, click L3 to open Powers. Flick the right stick sideways, use LB/RB or click L3 again to move the underline. Click R3 to activate or press Back to close. You can keep flying with the left stick. [Two pilots](SHARED-PLAY.md) share a full-map camera and independent gamepad menus. Spectators can follow a pilot or see the full map. Controllers without stick buttons can use the touch menu.
+During flight, click L3 to open Powers. Flick the right stick sideways, use LB/RB or click L3 again to move the underline. Click R3 to activate or press Back to close. You can keep flying with the left stick. [Two pilots](SHARED-PLAY.md) share a camera that follows both ships. Hold View / Select for an overview. Each gamepad has independent menus. Spectators can follow a pilot or see the full map. Controllers without stick buttons can use the touch menu.
 
 ## Original Forge 4.5 controls
 
