@@ -153,14 +153,14 @@ internal class AndroidPad(
         val connected = pads.isNotEmpty()
         if (partnerId !in pads) partnerId = -1
         if (primaryId !in pads) primaryId = -1
-        if (!ui.sharedFlight) {
+        if (!ui.sharedSession) {
             primaryId = if (pads.size >= 2) pads.first() else -1
             partnerId = pads.firstOrNull { it != primaryId } ?: -1
         } else {
             if (partnerId < 0) partnerId = pads.firstOrNull { it != primaryId } ?: -1
             if (primaryId < 0) primaryId = pads.firstOrNull { it != partnerId } ?: -1
         }
-        ui.padConnection(connected)
+        ui.padConnection(connected, primaryId >= 0 && partnerId >= 0)
         if (connected && ui.onTitle && x < 0) {
             activity.window.decorView.post {
                 if (activity.hasWindowFocus() && ui.onTitle && x < 0) {
@@ -242,6 +242,7 @@ internal class AndroidPad(
             return false
         }
         if (ui.watchingMatch) return true
+        if (ui.sharedFlight && event.deviceId != primaryId && !partner(event.deviceId)) return true
         if (partner(event.deviceId)) {
             otherAxes.motion(event.x, event.y, event.getAxisValue(MotionEvent.AXIS_HAT_X), event.getAxisValue(MotionEvent.AXIS_HAT_Y))
             steerPartner()
@@ -293,8 +294,9 @@ internal class AndroidPad(
             stopShip()
         }
         val step = flick.read(right.first)
-        if (ui.choosingPower && step != 0) ui.cyclePower(step)
-        val pointer = if (ui.choosingPower) ZERO else menuPointer(left, right, flight)
+        if (ui.dualFlight && step != 0) ui.controllerAction(if (step < 0) "flickLeft" else "flickRight")
+        else if (ui.choosingPower && step != 0) ui.cyclePower(step)
+        val pointer = if (ui.choosingPower || ui.dualFlight) ZERO else menuPointer(left, right, flight)
         dx = pointer.first
         dy = ui.controls.cursorY(pointer.second)
         if (pointer == ZERO) {
@@ -323,13 +325,17 @@ internal class AndroidPad(
             return true
         }
         val down = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
-        if (ui.watchingMatch && (event.isFromSource(InputDevice.SOURCE_DPAD) || event.isFromSource(InputDevice.SOURCE_GAMEPAD) ||
-                event.isFromSource(InputDevice.SOURCE_JOYSTICK))
-        ) {
+        if (ui.watchingMatch) {
             val raw = buttons.indexOf(code)
-            if (down && (code == KeyEvent.KEYCODE_BUTTON_THUMBL ||
-                    (raw >= 0 && ui.controls.actions[ui.controls.printedButton(raw)] == PadAction.BACK))
-            ) ui.padBack()
+            val action = if (raw >= 0) ui.controls.actions[ui.controls.printedButton(raw)] else null
+            val move = when {
+                code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_UP -> -1
+                code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_DOWN -> 1
+                code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || action == PadAction.SELECT -> 0
+                action == PadAction.BACK || code == KeyEvent.KEYCODE_BUTTON_THUMBL -> 2
+                else -> return false
+            }
+            if (down) ui.viewerKey(move)
             return true
         }
         if (code == KeyEvent.KEYCODE_DPAD_CENTER) {
@@ -348,6 +354,20 @@ internal class AndroidPad(
                 else -> 0
             }
         if (partner(event.deviceId)) return partnerButton(event, direction)
+        if (ui.sharedFlight && event.deviceId != primaryId && event.isFromSource(InputDevice.SOURCE_GAMEPAD)) return true
+        if (ui.dualFlight && event.deviceId == primaryId) {
+            val raw = buttons.indexOf(code)
+            if (raw >= 0) {
+                if (down) when (ui.controls.actions[ui.controls.printedButton(raw)]) {
+                    PadAction.SELECT -> ui.controllerAction("select")
+                    PadAction.BACK -> ui.controllerAction("cancel")
+                    PadAction.PAUSE -> ui.controllerPause()
+                    PadAction.INTERACT -> ui.controllerAction("interact")
+                    PadAction.ARMY -> ui.controllerAction("army")
+                }
+                return true
+            }
+        }
         if (direction != 0) {
             if (event.repeatCount == 0) {
                 deviceId = event.deviceId
@@ -444,7 +464,7 @@ internal class AndroidPad(
     }
 
     override fun onInputDeviceRemoved(id: Int) {
-        if (deviceId == id || partnerId == id) reset()
+        if (deviceId == id || partnerId == id || primaryId == id) reset()
         scan()
     }
 

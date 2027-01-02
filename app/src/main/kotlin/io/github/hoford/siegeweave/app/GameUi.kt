@@ -102,6 +102,7 @@ class GameUi(
     }
 
     fun powerKey(cycle: Boolean) {
+        if (dualFlight) return controllerAction(if (cycle) "power" else "activate")
         if (!flying) return
         if (powerOpen && !cycle) {
             onAction("power", Power.entries[powerChoice].name)
@@ -233,10 +234,28 @@ class GameUi(
     internal val connections: ConnectionPanel = ConnectionPanel(activity, connector, withBluetooth, ::watch) { endCoop() }
 
     private var shared = false
+    private val overlay = PlayOverlay(root, px(layout.topBar))
+    private var twoPads = false
     private var partnerLabel = ""
+    val sharedSession get() = shared && screen == Screen.MATCH
+    val dualFlight get() = sharedFlight && twoPads
+    fun viewerKey(move: Int) = overlay.key(move)
+
     val watchingMatch get() = screen == Screen.WATCH
     val sharedFlight get() = shared && flying
     private var hosting: SpectatorHost? = null
+    private var opening = false
+    private var shareEnabled = prefs.getBoolean("wifiSpectators", true)
+    private var offeredSharing = false
+    private fun enableSharing(enabled: Boolean) {
+        shareEnabled = enabled
+        prefs.edit().putBoolean("wifiSpectators", enabled).apply()
+    }
+
+    private fun shareAtStart() {
+        if (offeredSharing && shareEnabled && !autoplay && (!coopActive || coopHost)) openRoom(true)
+    }
+
     private var advertised: NearbyRooms? = null
     private var audience: SpectatorFeed? = null
     private var generation = 0
@@ -247,19 +266,32 @@ class GameUi(
         gravity = Gravity.CENTER
         visibility = View.GONE
         setPadding(px(8), px(5), px(8), px(5))
-        setOnClickListener { if (screen == Screen.WATCH) showTitle() }
+        setOnClickListener { if (watchingMatch) viewerKey(2) }
+    }
+
+    private val viewerCount = TextView(activity).apply {
+        textSize = 11f
+        gravity = Gravity.CENTER
+        setTextColor(0xff83f4df.toInt())
+        visibility = View.GONE
+        root.addView(this, FrameLayout.LayoutParams(px(92), px(this@GameUi.layout.topBar), Gravity.TOP or Gravity.END).apply {
+            marginEnd = px(135)
+        })
     }
 
     private val roomStatus = object : Runnable {
         override fun run() {
             val room = hosting ?: return
-            status.text = "Wi-Fi viewers ${room.count}/3    •    ${room.address}:${room.port}"
+            viewerCount.text = "LIVE   ${room.count}/3"
+            if (paused) status.text = "Wi-Fi viewers ${room.count}/3    •    ${room.address}:${room.port}"
             main.postDelayed(this, 1000L)
         }
     }
 
     private fun stopSharing() {
+        overlay.clear()
         main.removeCallbacks(roomStatus)
+        opening = false
         generation++
         advertised?.close()
         advertised = null
@@ -267,6 +299,7 @@ class GameUi(
         hosting = null
         audience?.close()
         audience = null
+        viewerCount.visibility = View.GONE
         status.visibility = View.GONE
     }
 
@@ -274,31 +307,43 @@ class GameUi(
 
     private fun toggleSharing() {
         if (!paused || (coopActive && !coopHost)) return
-        if (hosting != null) {
+        if (hosting != null || opening) {
+            enableSharing(false)
             stopSharing()
             game { broadcast = null }
             refresh()
             toast("Spectator access closed")
             return
         }
+        openRoom(false)
+    }
+
+    private fun openRoom(automatic: Boolean) {
+        if (opening || hosting != null) return
         val network = runCatching { NearbyRooms.current(activity) }.getOrNull()
-            ?: return toast("Connect to a private Wi-Fi network first.")
+        if (network == null) {
+            if (!automatic) toast("Connect to a private Wi-Fi network first.")
+            return
+        }
+        opening = true
         val ticket = ++generation
         thread(isDaemon = true, name = "watch-open") {
             val server = runCatching { SpectatorHost(network.address, game.identity, network::contains) }.getOrNull()
             main.post {
+                if (ticket == generation) opening = false
                 if (ticket != generation) {
                     server?.close()
                 } else if (server == null) {
                     toast("Could not open a spectator room")
                 } else {
+                    enableSharing(true)
                     hosting = server
                     game { broadcast = server }
                     advertised = NearbyRooms(activity, network, true) {}.also {
                         it.advertise(server.port, 0) {}
                     }
                     refresh()
-                    toast("Up to 3 viewers on this Wi-Fi can now watch. Use Join Game → Watch live.")
+                    if (!automatic) toast("Up to 3 viewers on this Wi-Fi can now watch. Use Join Game → Watch live.")
                 }
             }
         }
@@ -306,10 +351,22 @@ class GameUi(
 
     private fun watch(endpoint: InetSocketAddress) {
         endCoop()
+        stopSharing()
+        game { showBackdrop() }
         screen = Screen.WATCH
         val feed = SpectatorFeed()
         audience = feed
-        status.text = "Connecting…    •    Back to leave"
+        status.text = "Connecting…"
+        var terminal = false
+        fun options(players: Int, ended: Boolean) {
+            terminal = ended
+            overlay.watch(players, ended) { index ->
+                if (index == -2) showTitle()
+                else if (ended) watch(endpoint)
+                else game { followPilot(index) }
+            }
+        }
+        options(0, false)
         refresh()
         val ticket = generation
         thread(isDaemon = true, name = "watch-reader") {
@@ -317,10 +374,19 @@ class GameUi(
                 feed.receive(endpoint, game.identity) { info, snapshot ->
                     main.post {
                         if (ticket != generation) return@post
+                        options(snapshot.epoch, false)
                         game {
                             try {
                                 watch(feed, info, snapshot)
-                                display { text -> main.post { if (ticket == generation) status.text = text } }
+                                display { text ->
+                                    main.post {
+                                        if (ticket != generation || terminal) return@post
+                                        status.text = text
+                                        if (text.startsWith("ALLIES WON") || text.startsWith("RIVALS WON") ||
+                                            text.startsWith("DRAW") || text.startsWith("DISCONNECTED")
+                                        ) options(0, true)
+                                    }
+                                }
                             } catch (_: RuntimeException) {
                                 feed.close()
                             }
@@ -331,7 +397,10 @@ class GameUi(
                 // The host may close the room or reject a fourth viewer.
             } finally {
                 main.post {
-                    if (ticket == generation) status.text = "Stream ended or room full    •    Back to leave"
+                    if (ticket == generation && !terminal) {
+                        status.text = "Stream ended or room unavailable"
+                        options(0, true)
+                    }
                 }
             }
         }
@@ -400,6 +469,7 @@ class GameUi(
     private fun showTitle() {
         screen = Screen.TITLE
         shared = false
+        offeredSharing = false
         clearMatch()
         game { showBackdrop() }
         refresh()
@@ -426,17 +496,23 @@ class GameUi(
         clearMatch()
         partnerLabel = ""
         val request = MatchRequest(++matchId, mission, difficulty, autoplay, speed, shared)
+        val paired = twoPads
         game {
             startMatch(request)
-            if (request.shared) display { text ->
-                main.post {
-                    if (matchId == request.id) {
-                        partnerLabel = text
-                        if (sharedFlight) status.text = text
+            if (request.shared) {
+                sharedPanels(paired)
+                pilotCards { left, right ->
+                    main.post {
+                        if (matchId == request.id && sharedSession) {
+                            overlay.cards(left, right, controls)
+                            partnerLabel = "P2    " + right.title + "    •    " + right.detail
+                            if (sharedFlight && !twoPads) status.text = partnerLabel
+                        }
                     }
                 }
             }
         }
+        shareAtStart()
         refresh()
     }
 
@@ -535,6 +611,7 @@ class GameUi(
                     matchId = frame.matchId
                     mission = frame.mission
                     difficulty = frame.difficulty
+                    shareAtStart()
                 }
                 paused = frame.paused
                 if (!paused) guide = null
@@ -612,7 +689,15 @@ class GameUi(
     private var axisX = 0f
     private var axisY = 0f
 
-    fun padConnection(connected: Boolean) {
+    fun padConnection(connected: Boolean, paired: Boolean) {
+        if (twoPads != paired) {
+            twoPads = paired
+            if (sharedSession) {
+                powerOpen = false
+                game { sharedPanels(paired) }
+                refresh()
+            }
+        }
         padDetected = connected
         updateShortcuts()
         updatePadDisplay()
@@ -661,7 +746,14 @@ class GameUi(
     fun zoom(factor: Float) = game { padZoom(factor) }
 
     fun controllerAction(action: String) {
-        if (flying && !powerOpen) game { padAction(action) }
+        if (dualFlight) {
+            val key = when (action) {
+                "buildHere" -> "build"
+                "upgradeHere" -> "upgrade"
+                else -> action
+            }
+            game { primaryAction(key) }
+        } else if (flying && !powerOpen) game { padAction(action) }
     }
 
     fun padBack() {
@@ -702,7 +794,7 @@ class GameUi(
 
     /** The system back gesture. Returns false when there is nothing left to go back from. */
     fun back(): Boolean {
-        if (screen == Screen.WATCH) return true.also { showTitle() }
+        if (watchingMatch) return true.also { overlay.key(2) }
         if (powerOpen && flying) {
             showPowers(false)
             return true
@@ -767,6 +859,13 @@ class GameUi(
             if (name == "ok") {
                 notice = null
                 refresh()
+            }
+            return
+        }
+        if (name == "share_preference") {
+            if (screen == Screen.BRIEFING || (screen == Screen.COOP_LOBBY && coopHost)) {
+                enableSharing(!shareEnabled)
+                planner.set("shareEnabled", shareEnabled)
             }
             return
         }
@@ -948,19 +1047,27 @@ class GameUi(
         val watching = screen == Screen.WATCH
         val room = hosting
         val showRoom = room != null && paused && !settingsOpen && guide == null && inMatch && result == null
-        visible(status, watching || showRoom || sharedFlight)
+        overlay.panels(dualFlight)
+        visible(status, watching || showRoom || (sharedFlight && !twoPads))
         status.isClickable = watching
         status.translationY = if (sharedFlight) px(layout.topBar).toFloat() else 0f
         main.removeCallbacks(roomStatus)
-        if (showRoom) roomStatus.run()
+        val liveRoom = room != null && flying
+        visible(viewerCount, liveRoom)
+        if (showRoom || liveRoom) roomStatus.run()
         if (sharedFlight) status.text = partnerLabel
         root.keepScreenOn = watching || coopActive || (inMatch && !paused && result == null)
         visible(hud, inMatch)
-        visible(launch, inMatch && result == null)
-        visible(powers, flying)
+        visible(launch, inMatch && result == null && !(sharedSession && twoPads))
+        visible(powers, flying && !dualFlight)
         if (!flying) powerOpen = false
         if (flying && !powerOpen) showPowers(false)
-        if (!inMatch) visible(bottom, false)
+        if (!inMatch || (sharedSession && twoPads)) {
+            visible(bottom, false)
+            visible(context, false)
+            visible(buildShortcut, false)
+            visible(hint, false)
+        }
         if (inMatch) {
             docs.show(hud, "hud")
             docs.show(launch, "army")
@@ -1018,8 +1125,14 @@ class GameUi(
                 Screen.COOP_LOBBY -> "lobby_coop"
                 else -> null
             }
+        val offer = card != null && (!coopActive || coopHost) && !settingsOpen && guide == null && notice == null
+        if (offer) offeredSharing = true
         visible(planner, card != null)
-        if (card != null) docs.show(planner, if (screen == Screen.COOP_LOBBY) "plan_duo" else "plan_solo")
+        if (card != null) {
+            docs.show(planner, if (screen == Screen.COOP_LOBBY) "plan_duo" else "plan_solo")
+            planner.set("canShare", offer)
+            planner.set("shareEnabled", shareEnabled)
+        }
         visible(side, card != null)
         if (card != null) {
             docs.show(side, card)
@@ -1113,9 +1226,9 @@ class GameUi(
         if (result != null && result == frame.resultDocument) return
         showBottom(frame)
         val contextual = frame.context != ContextAction.NONE && frame.context != ContextAction.BUILD
-        visible(context, contextual)
+        visible(context, contextual && !(sharedSession && twoPads))
         if (contextual) docs.show(context, frame.context.id)
-        visible(buildShortcut, frame.building)
+        visible(buildShortcut, frame.building && !(sharedSession && twoPads))
         if (frame.building && buildShortcut.documentName != "build") {
             docs.show(buildShortcut, "build")
             updateShortcuts()
@@ -1130,7 +1243,7 @@ class GameUi(
                 frame.values[frame.names.indexOf("factoryMode")] > 0f -> "pad_factory"
                 else -> "pad_normal"
             }
-        visible(hint, docs.has(words))
+        visible(hint, docs.has(words) && !(sharedSession && twoPads))
         if (shared) hint.translationY = px(29).toFloat() else hint.translationY = 0f
         if (docs.has(words)) {
             docs.show(hint, words)
@@ -1174,7 +1287,7 @@ class GameUi(
 
     /** Puts the palette, the card or the army on the bottom panel and gives the panel that document's size. */
     private fun showBottom(frame: MatchFrame) {
-        visible(bottom, frame.resultDocument == null)
+        visible(bottom, frame.resultDocument == null && !(sharedSession && twoPads))
         val name = frame.bottomDocument
         if (bottom.documentName != name) {
             docs.show(bottom, name)

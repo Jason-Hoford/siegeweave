@@ -1107,7 +1107,14 @@ function planBar(duo) {
   const d = new Doc(duo ? "plan_duo" : "plan_solo", 460, 44);
   add(d, row([
     gap(10), column([bold("DRAW ON MAP", 12, C.cyan), text(duo ? "Allies in gold / violet" : "Plan before start", 10, duo ? C.amber : C.soft)]),
-    stretch(), button("UNDO", "undo_plan", {width: 67, height: 36, size: 11}), gap(6),
+    stretch(),
+    showWide(d.v("canShare"), 128, 36, button("", "share_preference", {
+      width: 122, height: 36, describe: "Toggle Wi-Fi viewers", sub: row([
+        showWide(d.v("shareEnabled"), 118, 24, bold("WI-FI VIEWERS ON", 11, C.cyan)),
+        showWide("(1 - "+d.v("shareEnabled")+")", 118, 24, bold("WI-FI VIEWERS OFF", 11, C.soft)),
+      ]),
+    })),
+    button("UNDO", "undo_plan", {width: 67, height: 36, size: 11}), gap(6),
     button("CLEAR MINE", "clear_plan", {width: 90, height: 36, size: 11}), gap(6),
   ], { modifiers: ["fillMaxSize", {background: C.bar}] }));
 }

@@ -2,7 +2,7 @@
 
 ## Forge 5.4 · Shared map and spectators
 
-Choose **2 ON DEVICE** for two pilots on one screen. To share a running match, use **Pause → Allow Wi-Fi Spectators** on the host. Up to three viewers can use **Join Game → Watch live** on the same trusted network. [Shared play, controls and host load](docs/SHARED-PLAY.md)
+Choose **2 ON DEVICE** for two pilots on one screen. With two controllers, each pilot has a separate Flight panel. **Wi-Fi viewers** starts on in the briefing and host lobby. Switch it off on untrusted networks. The host can also stop sharing from Pause. Up to three viewers can use **Join Game → Watch live** on the same trusted network. [Shared play, controls and host load](docs/SHARED-PLAY.md)
 
 ## Forge 5.4 · Match recordings
 

@@ -191,7 +191,7 @@ class MatchScreen(
     }
 
     override fun show() {
-        Gdx.input.inputProcessor = if (watching) null else plan ?: touch
+        Gdx.input.inputProcessor = if (watching || twinPanels) null else plan ?: touch
         resize(Gdx.graphics.width, Gdx.graphics.height)
         if (!fixed) camera.follow(runner.shipX(seat), runner.shipY(seat), 1f)
     }
@@ -214,6 +214,23 @@ class MatchScreen(
     // The ground picture lives on the graphics chip, which may have dropped it while the app was away.
     override fun resume() = world.dispose()
 
+    private var twinPanels = false
+    private var followSeat = -1
+
+    fun panels(enabled: Boolean) {
+        if (!shared || enabled == twinPanels) return
+        twinPanels = enabled
+        Gdx.input.inputProcessor = if (enabled) null else touch
+        resize(Gdx.graphics.width, Gdx.graphics.height)
+    }
+
+    fun viewPilot(index: Int) {
+        if (!watching) return
+        followSeat = if (index in 0 until sim.setup.players) index else -1
+        camera.zoomBy(0f)
+        if (followSeat >= 0) camera.zoomBy(1.85f)
+    }
+
     override fun resize(
         width: Int,
         height: Int,
@@ -221,13 +238,16 @@ class MatchScreen(
         touch.reset()
         this.width = width.toFloat()
         this.height = height.toFloat()
-        camera.resize(this.width, this.height, insets.top, insets.bottom, insets.left)
-        if (fixed) camera.zoomBy(0f)
+        val rail = if (twinPanels) this.width * .14f else 0f
+        camera.resize(this.width, this.height, insets.top, if (twinPanels) 0f else insets.bottom, insets.left + rail, rail)
+        if (watching) viewPilot(followSeat)
+        if (shared) camera.zoomBy(0f)
         projection.setToOrtho2D(0f, 0f, this.width, this.height)
     }
 
     override fun render(delta: Float) {
-        touch.update(delta)
+        if (!twinPanels) touch.update(delta)
+        if (followSeat >= 0) camera.follow(runner.shipX(followSeat), runner.shipY(followSeat), 1f)
         if (!paused && !preview) {
             runner.update(delta)
             effects.update(delta * runner.speed)
@@ -243,7 +263,7 @@ class MatchScreen(
         batch.projectionMatrix = projection
         batch.begin()
         val scale = minOf(MINI_DP * dp / sim.map.width, MINI_DP * dp * 0.62f / sim.map.height)
-        if (!preview && !fixed) {
+        if ((!preview && !fixed) || followSeat >= 0) {
             // The documents are views above this one, so any under the small map have to be left out.
             world.stage?.keepClear(
                 width - 14f * dp - sim.map.width * scale,
@@ -253,7 +273,7 @@ class MatchScreen(
         world.draw(runner, camera, effects, overlay, delta, particles)
         plan?.draw(assets)
         drawMarks(delta)
-        if (!preview && !fixed) {
+        if ((!preview && !fixed) || followSeat >= 0) {
             world.miniMap(width - 8f * dp, height - insets.top - 6f * dp, scale, camera)
         }
         if (shared) {
@@ -269,7 +289,7 @@ class MatchScreen(
                 }
             }
         }
-        if (!preview && !watching) touch.draw()
+        if (!preview && !watching && !twinPanels) touch.draw()
         batch.setColor(1f, 1f, 1f, 1f)
         batch.end()
         if (!preview && !paused && !sim.finished) logFrameRate(delta)
